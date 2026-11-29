@@ -948,10 +948,32 @@ function calcTrainingCompletionVoorKlant(geplanningArr, wpDoneObj, statusObj) {
   return { verledenCount: verleden.length, volledigDagen };
 }
 
-function calcSignalenVoorKlant(hist, geplanningArr, wpDoneObj, foodDaysObj, profielObj, statusObj, faseObj) {
+// Aantal van de laatste 7 dagen (zonder vandaag) waarop de klant de app wel gebruikte (gegeten, getraind, water of check-in)
+// maar de dag niet afsloot. Dagen met ziek of vrij tellen niet.
+function nietAfgeslotenDagen(hist, wpDoneObj, foodDaysObj, statusObj, todayObj, waterObj) {
+  let n = 0;
+  const d = new Date(localDateStr() + 'T12:00:00');
+  for (let i = 0; i < 7; i++) {
+    d.setDate(d.getDate() - 1);
+    const dag = localDateStr(d);
+    if (['normaal', 'rust'].indexOf(dagStatusVan(statusObj, dag)) < 0) continue;
+    if (hist.some(h => h.date === dag && h.checkout)) continue;
+    const actief = ((foodDaysObj || {})[dag] || []).some(isEatenItem) ||
+      ((wpDoneObj || {})[dag] || []).length > 0 ||
+      (((waterObj || {}).dagen || {})[dag] || []).length > 0 ||
+      hist.some(h => h.date === dag) ||
+      !!(todayObj && todayObj.date === dag);
+    if (actief) n++;
+  }
+  return n;
+}
+
+function calcSignalenVoorKlant(hist, geplanningArr, wpDoneObj, foodDaysObj, profielObj, statusObj, faseObj, todayObj, waterObj) {
   const signals = [];
   hist = (hist || []).slice().sort((a, b) => b.date.localeCompare(a.date));
   const total = hist.length;
+  const open = nietAfgeslotenDagen(hist, wpDoneObj, foodDaysObj, statusObj, todayObj, waterObj);
+  if (open >= 3) signals.push({ kleur: '#f39c12', tekst: t('history.signal.notClosing', { n: open }) });
   if (!total) return signals;
   const vandaag = localDateStr();
 
@@ -1261,8 +1283,8 @@ async function renderSignalenTab() {
   try { namen = await fetchProfileNames(); } catch (e) {}
   const resultaten = [];
   for (const c of clients) {
-    const data = await fetchClientStateFor(c.id, ['prime_history', 'prime_planning', 'prime_wp_done', 'prime_food_days', 'prime_profile', 'prime_dagstatus', 'prime_notes', 'prime_coach_reacties', 'prime_klant_antwoorden', 'prime_voedingsfase']);
-    const signals = calcSignalenVoorKlant(data.prime_history || [], data.prime_planning || [], data.prime_wp_done || {}, data.prime_food_days || {}, data.prime_profile || {}, data.prime_dagstatus || {}, data.prime_voedingsfase || {});
+    const data = await fetchClientStateFor(c.id, ['prime_history', 'prime_planning', 'prime_wp_done', 'prime_food_days', 'prime_profile', 'prime_dagstatus', 'prime_notes', 'prime_coach_reacties', 'prime_klant_antwoorden', 'prime_voedingsfase', 'prime_today', 'prime_water']);
+    const signals = calcSignalenVoorKlant(data.prime_history || [], data.prime_planning || [], data.prime_wp_done || {}, data.prime_food_days || {}, data.prime_profile || {}, data.prime_dagstatus || {}, data.prime_voedingsfase || {}, data.prime_today || null, data.prime_water || {});
     const reacties = data.prime_coach_reacties || {};
     const antw = data.prime_klant_antwoorden || {};
     resultaten.push({ client: c, signals, notesRaw: data.prime_notes || {}, reacties, antw });
