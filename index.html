@@ -8,7 +8,7 @@
 // Zelf-verversen: een verouderde (gecachete) pagina, bv. via een icoon op het
 // beginscherm, vergelijkt zijn buildnummer met version.json en laadt zichzelf
 // dan opnieuw via een nieuwe URL (?b=...). Zie tools/bump-build.js.
-window.PRIME_BUILD = '20261129-0841';
+window.PRIME_BUILD = '20261129-0853';
 (function () {
   try {
     fetch('version.json?ts=' + Date.now(), { cache: 'no-store' })
@@ -46,12 +46,12 @@ if ('serviceWorker' in navigator) {
 <meta name="theme-color" content="#213d36">
 <meta name="apple-mobile-web-app-title" content="HealthPotential">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=20261129-0841">
+<link rel="stylesheet" href="css/styles.css?v=20261129-0853">
 <!-- Supabase-client staat lokaal (vastgezet op 2.116.0), zodat inloggen niet afhangt van een externe CDN. -->
 <script src="js/vendor/supabase-2.116.0.js"></script>
-<script src="js/cloud.js?v=20261129-0841"></script>
-<script src="js/translations.js?v=20261129-0841"></script>
-<script src="js/i18n.js?v=20261129-0841"></script>
+<script src="js/cloud.js?v=20261129-0853"></script>
+<script src="js/translations.js?v=20261129-0853"></script>
+<script src="js/i18n.js?v=20261129-0853"></script>
 </head>
 <body>
 
@@ -1055,7 +1055,8 @@ if ('serviceWorker' in navigator) {
 
   <!-- ENERGIE & SLAAP -->
   <div class="card" style="margin-bottom:18px">
-    <div class="card-label" style="margin-bottom:14px" data-i18n="history.energySleep">Energie & Slaap (7 dagen gem.)</div>
+    <div class="card-label" style="margin-bottom:10px" data-i18n="history.energySleep">Energie & Slaap (gemiddelde)</div>
+    <div id="h-score-chips"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
       <div style="text-align:center">
         <div style="font-weight:700;font-size:15px;line-height:1.3;color:var(--muted)" id="h-avg-energy">—</div>
@@ -1072,7 +1073,7 @@ if ('serviceWorker' in navigator) {
       </div>
     </div>
     <div class="divider" style="margin:14px 0"></div>
-    <div style="font-size:12px;color:var(--muted)" data-i18n="history.energyEod">Energie einde van de dag (gem. 7 dgn)</div>
+    <div style="font-size:12px;color:var(--muted)" data-i18n="history.energyEod">Energie einde van de dag (gemiddelde)</div>
     <div style="font-weight:700;font-size:15px;color:var(--muted);margin-top:4px" id="h-avg-energy-out">—</div>
   </div>
 
@@ -1951,6 +1952,6 @@ if ('serviceWorker' in navigator) {
 
 </div><!-- /app-shell -->
 
-<script src="js/auth.js?v=20261129-0841"></script>
+<script src="js/auth.js?v=20261129-0853"></script>
 </body>
 </html>

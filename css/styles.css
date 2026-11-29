@@ -936,6 +936,8 @@ body { font-family: 'DM Sans', sans-serif; background: var(--sand); color: var(-
 .wg-chips { display: flex; gap: 6px; margin-bottom: 12px; }
 .wg-chip { border: 1px solid var(--sand-dark); background: var(--white); color: var(--muted); border-radius: 16px; padding: 6px 12px; font-family: inherit; font-size: 12px; cursor: pointer; }
 .wg-chip.on { background: var(--sage); border-color: var(--sage); color: #fff; font-weight: 700; }
+#h-score-chips .wg-chips { gap: 4px; }
+#h-score-chips .wg-chip { flex: 1 1 auto; padding: 6px 2px; white-space: nowrap; }
 .msg-badge { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 17px; background: var(--sage-light); border: 1px solid var(--sage-mid); font-size: 16px; cursor: pointer; font-family: inherit; padding: 0; }
 .msg-badge b { position: absolute; top: -6px; right: -7px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--sage); color: #fff; font-size: 10px; line-height: 18px; text-align: center; padding: 0 4px; font-family: "DM Sans", sans-serif; }
 .msg-badge.coach { background: var(--coach-only-light); border-color: #e8c4a8; }

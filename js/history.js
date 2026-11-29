@@ -23,16 +23,11 @@ function renderHistory() {
     ['h-streak','h-best-streak','h-total','h-trainings'].forEach(function(id) {
       const el = document.getElementById(id); if (el) el.textContent = '0';
     });
-    ['h-avg-energy','h-avg-sleep','h-avg-stress','h-avg-energy-out','h-food-ondoel','h-food-teveel','h-food-teweinig'].forEach(function(id) {
+    ['h-food-ondoel','h-food-teveel','h-food-teweinig'].forEach(function(id) {
       const el = document.getElementById(id); if (!el) return;
       el.textContent = '—';
-      // Score-tegels (energie/slaap/stress) kregen sinds kort een dynamische
-      // rood/geel/groen-kleur i.p.v. een vaste kleur -- zonder deze reset
-      // bleef bij een lege geschiedenis de kleur van de vorige render
-      // (bv. rood) achter op een kale "—".
       el.style.color = 'var(--muted)';
     });
-    const trend = document.getElementById('h-energy-trend'); if (trend) trend.textContent = '';
     const bar = document.getElementById('h-food-log-bar'); if (bar) bar.style.width = '0%';
     const pct = document.getElementById('h-food-log-pct'); if (pct) pct.textContent = t('history.foodLogPct.none');
     const sig = document.getElementById('h-signals'); if (sig) sig.innerHTML = '<div style="font-size:13px;color:var(--muted)">' + t('history.noData') + '</div>';
@@ -40,7 +35,7 @@ function renderHistory() {
     try {
       const tr = document.getElementById('h-trainings'); if (tr) tr.textContent = wpVoortgangStats().volledigDagen;
     } catch (e) { console.error('wpVoortgangStats:', e); }
-    [renderWelzijnChart, renderEnergyChart, renderWeightChart, function() { renderWaterChart(); }, function() { renderVoortgangBerichten(); }, renderKcalTrendChart, renderMacroTrendChart].forEach(function(teken) {
+    [renderScores, renderWelzijnChart, renderEnergyChart, renderWeightChart, function() { renderWaterChart(); }, function() { renderVoortgangBerichten(); }, renderKcalTrendChart, renderMacroTrendChart].forEach(function(teken) {
       try { teken(); } catch (e) { console.error('renderHistory (zonder dagen):', e); }
     });
     return;
@@ -70,56 +65,14 @@ function renderHistory() {
   const volledig = volledigDagen;
   document.getElementById('h-trainings').textContent = volledig;
 
-  // ── Energie, slaap, stress (gem. 7 dgn) ──
-  // Zieke dagen vertekenen energie/slaap/stress, dus die tellen niet mee in het gemiddelde.
+  // ── Energie, slaap, stress ── De vakjes volgen de gekozen periode (renderScores). De signalen hieronder blijven op de
+  // laatste 7 check-ins; zieke dagen vertekenen die, dus die tellen niet mee.
   const recent7 = history.filter(h => getDagStatus(h.date) !== 'ziek').slice(0, 7);
   const avg = (arr, key) => {
     const vals = arr.map(h => h.checkin?.[key]).filter(v => v > 0);
     return vals.length > 0 ? (vals.reduce((a,b) => a+b, 0) / vals.length).toFixed(1) : '—';
   };
-  const avgOut = (arr, key) => {
-    const vals = arr.map(h => h.checkout?.[key]).filter(v => v > 0);
-    return vals.length > 0 ? (vals.reduce((a,b) => a+b, 0) / vals.length).toFixed(1) : '—';
-  };
-  // Toont een leesbare kwalificatie i.p.v. het kale gemiddelde ("3.9/4") --
-  // en geeft de tekst zelf dezelfde rood/geel/groen-kleur als de bol die
-  // er voorheen los naast stond, i.p.v. steeds de vaste categorie-kleur
-  // (salie/blauw/accent) van die meting. Zo hoeven kleur van tekst en bol
-  // niet meer los van elkaar geïnterpreteerd te worden.
-  const SCORE_KLEUR = { laag: '#E24B4A', midden: '#f39c12', hoog: 'var(--sage)' };
-  const SCORE_LABELS = {
-    energy: { laag: t('history.score.energyLow'), midden: t('history.score.energyMid'), hoog: t('history.score.energyHigh') },
-    sleep:  { laag: t('history.score.sleepLow'),  midden: t('history.score.sleepMid'),  hoog: t('history.score.sleepHigh') },
-    stress: { laag: t('history.score.stressLow'), midden: t('history.score.stressMid'), hoog: t('history.score.stressHigh') },
-  };
-  const setScoreEl = (id, metric, v) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    if (v === '—') { el.textContent = '—'; el.style.color = 'var(--muted)'; return; }
-    const n = parseFloat(v);
-    const tier = n < 1.8 ? 'laag' : n < 2.5 ? 'midden' : 'hoog';
-    // Naast de leesbare kwalificatie ("Goed") ook het kale gemiddelde als
-    // "3.4/4" eronder, in muted grijs -- zodat je zowel in één oogopslag de
-    // kwalificatie ziet als, voor wie het precies wil weten, het exacte
-    // gemiddelde.
-    el.innerHTML = SCORE_LABELS[metric][tier] +
-      '<span style="display:block;font-size:11px;font-weight:400;color:var(--muted);margin-top:2px">' + v + '/4</span>';
-    el.style.color = SCORE_KLEUR[tier];
-  };
-  setScoreEl('h-avg-energy', 'energy', avg(recent7, 'energy'));
-  setScoreEl('h-avg-sleep', 'sleep', avg(recent7, 'sleep'));
-  setScoreEl('h-avg-stress', 'stress', avg(recent7, 'stress'));
-  setScoreEl('h-avg-energy-out', 'energy', avgOut(recent7, 'energy'));
-
-  // Energie trend
-  if (recent7.length >= 3) {
-    const e1 = parseFloat(avg(recent7.slice(0,3), 'energy'));
-    const e2 = parseFloat(avg(recent7.slice(3,7), 'energy'));
-    if (!isNaN(e1) && !isNaN(e2)) {
-      document.getElementById('h-energy-trend').textContent =
-        e1 > e2 + 0.3 ? t('history.trend.up') : e1 < e2 - 0.3 ? t('history.trend.down') : t('history.trend.stable');
-    }
-  }
+  renderScores();
 
   // ── Voeding ── Live herberekend uit de daadwerkelijk gelogde data
   // (foodDays, state.js) tegen de huidige doelgrenzen (macroDoelRange() in
@@ -297,6 +250,54 @@ function renderWelzijnChart() {
     return '<text x="' + X(i) + '" y="' + (H - 5) + '" text-anchor="middle" font-size="8" fill="#aaa">' + dt.getDate() + '/' + (dt.getMonth() + 1) + '</text>';
   }).join('');
   el.innerHTML = trendChips('welzijn') + '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block">' + grid + lijnen + xLabels + '</svg>';
+}
+
+// ---- Scores energie/slaap/stress: gemiddelde over een zelf gekozen periode in kalenderdagen (vandaag meegeteld) ----
+let _scoreRange = 7;
+const SCORE_PERIODES = [7, 30, 90, 180, 365];
+function scoreKiesRange(n) { _scoreRange = n; renderScores(); }
+// Gemiddelde van één waarde over de dagen van `van` t/m `tot`; zieke dagen tellen niet. null = niets ingevuld.
+function scoreGemiddelde(bron, van, tot, key) {
+  const vals = bron.filter(h => h.date >= van && h.date <= tot && getDagStatus(h.date) !== 'ziek').map(h => h[key]).filter(v => v > 0);
+  return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+}
+function renderScores() {
+  const chips = document.getElementById('h-score-chips');
+  if (chips) {
+    chips.innerHTML = '<div class="wg-chips">' + SCORE_PERIODES.map(n =>
+      '<button type="button" class="wg-chip' + (n === _scoreRange ? ' on' : '') + '" onclick="scoreKiesRange(' + n + ')">' + t('history.periode.' + n) + '</button>').join('') + '</div>';
+  }
+  const ochtend = welzijnPunten(); // check-ins, ook niet-afgesloten dagen en vandaag
+  const avond = history.filter(h => h.checkout).map(h => ({ date: h.date, energy: h.checkout.energy }));
+  const dagTerug = n => { const d = new Date(localDateStr() + 'T12:00:00'); d.setDate(d.getDate() - n); return localDateStr(d); };
+  const van = dagTerug(_scoreRange - 1), tot = localDateStr();
+
+  // Leesbare kwalificatie in rood/geel/groen, met het gemiddelde als "3.4/4" eronder.
+  const KLEUR = { laag: '#E24B4A', midden: '#f39c12', hoog: 'var(--sage)' };
+  const LABEL = { laag: 'Low', midden: 'Mid', hoog: 'High' };
+  const zet = (id, metric, v) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (v === null) { el.textContent = '—'; el.style.color = 'var(--muted)'; return; }
+    const afgerond = parseFloat(v.toFixed(1));
+    const tier = afgerond < 1.8 ? 'laag' : afgerond < 2.5 ? 'midden' : 'hoog';
+    el.innerHTML = t('history.score.' + metric + LABEL[tier]) +
+      '<span style="display:block;font-size:11px;font-weight:400;color:var(--muted);margin-top:2px">' + v.toFixed(1) + '/4</span>';
+    el.style.color = KLEUR[tier];
+  };
+  zet('h-avg-energy', 'energy', scoreGemiddelde(ochtend, van, tot, 'energy'));
+  zet('h-avg-sleep', 'sleep', scoreGemiddelde(ochtend, van, tot, 'sleep'));
+  zet('h-avg-stress', 'stress', scoreGemiddelde(ochtend, van, tot, 'stress'));
+  zet('h-avg-energy-out', 'energy', scoreGemiddelde(avond, van, tot, 'energy'));
+
+  // Pijl: ochtendenergie in deze periode tegenover de even lange periode ervoor.
+  const trend = document.getElementById('h-energy-trend');
+  if (trend) {
+    const nu = scoreGemiddelde(ochtend, van, tot, 'energy');
+    const eerder = scoreGemiddelde(ochtend, dagTerug(2 * _scoreRange - 1), dagTerug(_scoreRange), 'energy');
+    trend.textContent = (nu === null || eerder === null) ? '' :
+      t(nu > eerder + 0.3 ? 'history.trend.up' : nu < eerder - 0.3 ? 'history.trend.down' : 'history.trend.stable');
+  }
 }
 
 function renderEnergyChart() {
