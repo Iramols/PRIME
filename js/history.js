@@ -136,7 +136,7 @@ function renderHistory() {
   // Alleen werkelijk gegeten (afgevinkt) telt; wat alleen gepland stond telt niet als inname.
   const kcalOpCheckoutDag = h => splitTotals(foodDays[h.date] || []).eaten.kcal;
   const foodDaysHist = metCheckout.filter(h => h.checkout.food > 0 && dagStatusVoedingTelt(h.date));
-  const totalVoeding = history.filter(h => dagStatusVoedingTelt(h.date)).length; // ziek/vrij beoordelen we niet
+  const totalVoeding = metCheckout.filter(h => dagStatusVoedingTelt(h.date)).length; // alleen afgesloten dagen; ziek/vrij beoordelen we niet
   const opDoel   = foodDaysHist.filter(h => { const k = kcalOpCheckoutDag(h), r = kcalRangeVan(h.date); return k >= r.min && k <= r.max; }).length;
   const teveel   = foodDaysHist.filter(h => kcalOpCheckoutDag(h) > kcalRangeVan(h.date).max).length;
   const teweinig = foodDaysHist.filter(h => kcalOpCheckoutDag(h) < kcalRangeVan(h.date).min).length;
@@ -156,7 +156,7 @@ function renderHistory() {
   if (parseFloat(avg(recent7, 'stress')) < 2.0) signals.push({ kleur:'#f39c12', tekst:t('history.signal.highStress') });
   if (verledenCount >= 3 && volledig / verledenCount < 0.4) signals.push({ kleur:'#f39c12', tekst:t('history.signal.lowTrainingCompletion') });
   const foodUit = profile.foodEnabled === false; // Voeding staat uit: geen voedingssignalen
-  if (!foodUit && pctLog < 40 && total >= 3) signals.push({ kleur:'#f39c12', tekst:t('history.signal.foodRarelyLogged') });
+  if (!foodUit && pctLog < 40 && metCheckout.length >= 3) signals.push({ kleur:'#f39c12', tekst:t('history.signal.foodRarelyLogged') });
   if (!foodUit && foodDaysHist.length >= 3) {
     const pctOpDoel = opDoel / foodDaysHist.length * 100;
     if (pctOpDoel < 65) signals.push({ kleur:'#E24B4A', tekst:t('history.signal.foodOnTargetLow') });
@@ -904,7 +904,7 @@ function calcStreak() {
   return streak;
 }
 
-// Check-ins = aantal echt afgesloten dagen (history.length) -- vroeger
+// Check-ins = aantal bewaarde dagen (history.length: afgesloten dagen plus niet-afgesloten check-ins) -- vroeger
 // stond hier een onvoorwaardelijke "+ 1" (bedoeld om een nog niet
 // afgesloten "vandaag" vast mee te tellen), maar die telde ook mee als er
 // nog NOOIT was ingecheckt, waardoor een gloednieuw account al "1"
@@ -917,7 +917,8 @@ function updateStreak() {
   const streak = calcStreak();
   document.getElementById('s-streak').textContent = streak;
   document.getElementById('s-checkins').textContent = history.length;
-  const energyAvg = history.length > 0 ? Math.round(history.slice(0,7).reduce((a,h) => a + (h.checkout?.energy||0), 0) / Math.min(7, history.length)) : 0;
+  const dicht = history.filter(h => h.checkout).slice(0, 7); // avondenergie bestaat alleen voor afgesloten dagen
+  const energyAvg = dicht.length > 0 ? Math.round(dicht.reduce((a,h) => a + (h.checkout.energy||0), 0) / dicht.length) : 0;
   document.getElementById('s-avg').textContent = energyAvg > 0 ? ['','🪫','😑','⚡','🔥'][energyAvg] : '—';
 }
 
@@ -1000,11 +1001,11 @@ function calcSignalenVoorKlant(hist, geplanningArr, wpDoneObj, foodDaysObj, prof
   const kcalOpCheckoutDagKlant = h => splitTotals(foodDaysKlant[h.date] || []).eaten.kcal; // alleen werkelijk gegeten
   const metCheckout = hist.filter(h => h.checkout);
   const foodDaysArr = metCheckout.filter(h => h.checkout.food > 0 && ['normaal', 'rust'].indexOf(dagStatusVan(statusObj, h.date)) >= 0);
-  const totalVoedingKlant = hist.filter(h => ['normaal', 'rust'].indexOf(dagStatusVan(statusObj, h.date)) >= 0).length;
+  const totalVoedingKlant = metCheckout.filter(h => ['normaal', 'rust'].indexOf(dagStatusVan(statusObj, h.date)) >= 0).length;
   const opDoel = foodDaysArr.filter(h => { const k = kcalOpCheckoutDagKlant(h), r = kcalRangeKlantVan(h.date); return k >= r.min && k <= r.max; }).length;
   const pctLog = totalVoedingKlant > 0 ? foodDaysArr.length / totalVoedingKlant * 100 : 0;
   const foodUitKlant = !!(profielObj && profielObj.foodEnabled === false); // Voeding staat uit voor deze klant: geen voedingssignalen
-  if (!foodUitKlant && pctLog < 40 && total >= 3) signals.push({ kleur: '#f39c12', tekst: t('history.signal.foodRarelyLogged') });
+  if (!foodUitKlant && pctLog < 40 && metCheckout.length >= 3) signals.push({ kleur: '#f39c12', tekst: t('history.signal.foodRarelyLogged') });
   if (!foodUitKlant && foodDaysArr.length >= 3) {
     const pctOpDoel = opDoel / foodDaysArr.length * 100;
     if (pctOpDoel < 65) signals.push({ kleur: '#E24B4A', tekst: t('history.signal.foodOnTargetLow') });

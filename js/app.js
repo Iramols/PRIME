@@ -314,6 +314,11 @@ function initInner() {
   applyTrainingVisibility();
   renderHome();
 
+  // Niet-afgesloten check-in van een eerdere dag bewaren. Alleen met verbinding: dan is de lokale stand net uit de cloud gehaald.
+  probeOffline().then(function(offline) {
+    if (!offline && bewaarOpenCheckin()) renderHome();
+  }).catch(function(e) { console.error('bewaarOpenCheckin:', e); });
+
   // Na een automatische verversing (zie verversBijTerugkeer() in cloud.js) even melden dat er nieuwe gegevens zijn binnengehaald.
   try {
     if (sessionStorage.getItem('prime_data_ververst')) {

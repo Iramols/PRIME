@@ -431,7 +431,28 @@ function calcTrainingType() {
   return 'zwaar';
 }
 
+// Een check-in van een eerdere dag die nooit is afgesloten, bewaren in history (checkout: null), zodat slaap, energie en stress
+// niet verloren gaan. De dag telt als check-in, niet als afgesloten dag (alles wat een check-out nodig heeft filtert op h.checkout).
+function bewaarOpenCheckin() {
+  if (!todayData || !todayData.date || !todayData.checkin || todayData.date >= localDateStr()) return false;
+  const bestaand = history.find(h => h.date === todayData.date);
+  if (!bestaand) {
+    history.push(Object.assign({}, todayData, { checkout: null }));
+    history.sort((a, b) => b.date.localeCompare(a.date));
+    while (history.length > HISTORY_MAX_DAGEN) history.pop();
+    syncSet('prime_history', history);
+  } else if (!bestaand.checkout && !(bestaand.checkin && bestaand.checkin.sleep)) {
+    const gewicht = bestaand.checkin && bestaand.checkin.weight > 0 ? { weight: bestaand.checkin.weight } : {};
+    bestaand.checkin = Object.assign({}, todayData.checkin, gewicht);
+    syncSet('prime_history', history);
+  }
+  todayData = null;
+  syncRemove('prime_today');
+  return true;
+}
+
 async function doCheckin() {
+  try { bewaarOpenCheckin(); } catch (e) { console.error('bewaarOpenCheckin:', e); }
   try { noteFlush(); } catch (e) { console.error(e); }
   try { if (noteAan() && noteVan(localDateStr())) showToast(t('note.sent')); } catch (e) { console.error(e); }
   const btn = document.getElementById('checkin-btn');
