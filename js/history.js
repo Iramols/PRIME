@@ -36,11 +36,13 @@ function renderHistory() {
     const bar = document.getElementById('h-food-log-bar'); if (bar) bar.style.width = '0%';
     const pct = document.getElementById('h-food-log-pct'); if (pct) pct.textContent = t('history.foodLogPct.default');
     const sig = document.getElementById('h-signals'); if (sig) sig.innerHTML = '<div style="font-size:13px;color:var(--muted)">' + t('history.noData') + '</div>';
-    const ec = document.getElementById('energy-chart'); if (ec) ec.innerHTML = '';
-    const wc = document.getElementById('weight-chart'); if (wc) wc.innerHTML = '';
-    const kc = document.getElementById('kcal-trend-chart'); if (kc) kc.innerHTML = '';
-    const mc = document.getElementById('macro-trend-chart'); if (mc) mc.innerHTML = '';
-    const mt = document.getElementById('macro-trend-toggles'); if (mt) mt.innerHTML = '';
+    // Ook zonder ingecheckte of afgesloten dag zijn gewicht, water, voeding en training al ingevuld: die gewoon tonen.
+    try {
+      const tr = document.getElementById('h-trainings'); if (tr) tr.textContent = wpVoortgangStats().volledigDagen;
+    } catch (e) { console.error('wpVoortgangStats:', e); }
+    [renderEnergyChart, renderWeightChart, function() { renderWaterChart(); }, function() { renderVoortgangBerichten(); }, renderKcalTrendChart, renderMacroTrendChart].forEach(function(teken) {
+      try { teken(); } catch (e) { console.error('renderHistory (zonder dagen):', e); }
+    });
     return;
   }
 
