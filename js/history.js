@@ -40,7 +40,7 @@ function renderHistory() {
     try {
       const tr = document.getElementById('h-trainings'); if (tr) tr.textContent = wpVoortgangStats().volledigDagen;
     } catch (e) { console.error('wpVoortgangStats:', e); }
-    [renderEnergyChart, renderWeightChart, function() { renderWaterChart(); }, function() { renderVoortgangBerichten(); }, renderKcalTrendChart, renderMacroTrendChart].forEach(function(teken) {
+    [renderWelzijnChart, renderEnergyChart, renderWeightChart, function() { renderWaterChart(); }, function() { renderVoortgangBerichten(); }, renderKcalTrendChart, renderMacroTrendChart].forEach(function(teken) {
       try { teken(); } catch (e) { console.error('renderHistory (zonder dagen):', e); }
     });
     return;
@@ -177,6 +177,7 @@ function renderHistory() {
     : '<div style="font-size:13px;color:var(--muted)">' + t('history.noSignals') + '</div>';
 
   // ── Energie trend grafiek ──
+  try { renderWelzijnChart(); } catch (e) { console.error('renderWelzijnChart:', e); }
   renderEnergyChart();
 
   // ── Gewicht grafiek ──
@@ -192,10 +193,10 @@ function renderHistory() {
 }
 
 // ---- Periode-keuze voor de trendgrafieken energie, calorieën en macro's (zelfde knoppen als gewicht en water) ----
-const _trendRange = { energy: 90, kcal: 90, macro: 90 };
+const _trendRange = { energy: 90, kcal: 90, macro: 90, welzijn: 90 };
 function trendKiesRange(naam, n) {
   _trendRange[naam] = n;
-  ({ energy: renderEnergyChart, kcal: renderKcalTrendChart, macro: renderMacroTrendChart })[naam]();
+  ({ energy: renderEnergyChart, kcal: renderKcalTrendChart, macro: renderMacroTrendChart, welzijn: renderWelzijnChart })[naam]();
 }
 function trendChips(naam) {
   return '<div class="wg-chips">' + [90, 180, 365].map(function(n) {
@@ -233,6 +234,69 @@ function trendSub(id, basis, perWeek) {
 }
 function trendMelding(naam, sleutel) {
   return trendChips(naam) + '<div style="text-align:center;padding:20px;color:var(--muted);font-size:13px">' + t(sleutel) + '</div>';
+}
+
+// Trend van de check-in: ochtendenergie, slaap en stress (1-4, hoger is beter), elk aan en uit te tikken. Ook niet-afgesloten dagen
+// en de check-in van vandaag tellen mee; zieke dagen niet (net als bij de gemiddelden van 7 dagen).
+const welzijnZichtbaar = { energy: true, sleep: true, stress: true };
+function welzijnToggle(key) { welzijnZichtbaar[key] = !welzijnZichtbaar[key]; renderWelzijnChart(); }
+function welzijnPunten() {
+  const per = {};
+  const neem = function(h) {
+    if (!h || !h.date || !h.checkin || getDagStatus(h.date) === 'ziek') return;
+    const c = h.checkin;
+    const p = { date: h.date, energy: c.energy > 0 ? c.energy : null, sleep: c.sleep > 0 ? c.sleep : null, stress: c.stress > 0 ? c.stress : null };
+    if (p.energy != null || p.sleep != null || p.stress != null) per[h.date] = p;
+  };
+  history.forEach(neem);
+  neem(todayData);
+  return Object.keys(per).sort().map(function(d) { return per[d]; });
+}
+function renderWelzijnChart() {
+  const el = document.getElementById('welzijn-chart');
+  if (!el) return;
+  // versch = klein verticaal verschil, zodat lijnen met dezelfde waarde niet onder elkaar verdwijnen
+  const SERIES = [
+    { key: 'energy', color: '#1B7FA8', bg: '#e5f0f5', versch: -1.6 },
+    { key: 'sleep',  color: '#B8823D', bg: '#f5ece0', versch: 0 },
+    { key: 'stress', color: '#9C4F6E', bg: '#f2e5ea', versch: 1.6 }
+  ];
+  const toggles = document.getElementById('welzijn-toggles');
+  if (toggles) {
+    toggles.innerHTML = SERIES.map(function(s) {
+      const aan = welzijnZichtbaar[s.key];
+      return '<button type="button" aria-pressed="' + aan + '" onclick="welzijnToggle(\'' + s.key + '\')" style="border:none;font-family:inherit;font-size:12px;font-weight:600;padding:6px 12px;border-radius:12px;cursor:pointer;background:' +
+        (aan ? s.bg : 'var(--sand)') + ';color:' + (aan ? s.color : 'var(--muted)') + '">' + t('history.welzijn.' + s.key) + '</button>';
+    }).join('');
+  }
+  const keuze = trendPunten(welzijnPunten(), _trendRange.welzijn, ['energy', 'sleep', 'stress']);
+  const data = keuze.punten;
+  trendSub('welzijn-chart-sub', 'history.welzijn.sub', keuze.perWeek);
+  if (data.length < 2) { el.innerHTML = trendMelding('welzijn', 'history.welzijn.hint'); return; }
+  const actief = SERIES.filter(function(s) { return welzijnZichtbaar[s.key]; });
+  if (!actief.length) { el.innerHTML = trendMelding('welzijn', 'history.welzijn.none'); return; }
+
+  const W = 300, H = 120, padL = 18, padR = 10, padT = 10, padB = 22;
+  const cW = W - padL - padR, cH = H - padT - padB, n = data.length;
+  const X = function(i) { return padL + i * cW / (n - 1); };
+  const Y = function(v) { return padT + cH - ((v - 1) / 3) * cH; };
+  const grid = [1, 2, 3, 4].map(function(v) {
+    return '<line x1="' + padL + '" y1="' + Y(v) + '" x2="' + (W - padR) + '" y2="' + Y(v) + '" stroke="#efece4" stroke-width="0.5"/>' +
+      '<text x="' + (padL - 5) + '" y="' + (Y(v) + 3) + '" text-anchor="end" font-size="9" fill="#aaa">' + v + '</text>';
+  }).join('');
+  const lijnen = actief.map(function(s) {
+    const pts = [];
+    data.forEach(function(d, i) { if (d[s.key] != null) pts.push([X(i), Y(d[s.key]) + s.versch]); });
+    const stippen = n <= 31 ? pts.map(function(p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.8" fill="' + s.color + '"/>'; }).join('') : '';
+    return '<polyline points="' + pts.map(function(p) { return p.join(','); }).join(' ') + '" fill="none" stroke="' + s.color + '" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>' + stippen;
+  }).join('');
+  const stap = Math.max(1, Math.floor(n / 6));
+  const xLabels = data.map(function(d, i) {
+    if (i !== n - 1 && (i % stap !== 0 || n - 1 - i < stap)) return '';
+    const dt = new Date(d.date + 'T12:00:00');
+    return '<text x="' + X(i) + '" y="' + (H - 5) + '" text-anchor="middle" font-size="8" fill="#aaa">' + dt.getDate() + '/' + (dt.getMonth() + 1) + '</text>';
+  }).join('');
+  el.innerHTML = trendChips('welzijn') + '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block">' + grid + lijnen + xLabels + '</svg>';
 }
 
 function renderEnergyChart() {
