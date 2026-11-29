@@ -552,6 +552,7 @@ const I18N = {
     'history.pctTooLittle': '% te weinig',
     'history.foodLogged': 'Voeding gelogd',
     'history.foodLogPct.default': '0% van dagen gelogd',
+    'history.foodLogPct.none': 'Nog geen afgesloten dag',
     'history.signals': '⚑ Signalen voor coach',
     'history.noData': 'Nog geen data beschikbaar.',
 
@@ -1902,6 +1903,7 @@ const I18N = {
     'history.pctTooLittle': '% too little',
     'history.foodLogged': 'Nutrition logged',
     'history.foodLogPct.default': '0% of days logged',
+    'history.foodLogPct.none': 'No finished day yet',
     'history.signals': '⚑ Signals for coach',
     'history.noData': 'No data available yet.',
 

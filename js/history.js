@@ -145,7 +145,8 @@ function renderHistory() {
   document.getElementById('h-food-teveel').textContent  = foodDaysHist.length > 0 ? Math.round(teveel/foodDaysHist.length*100)   + '%' : '—';
   document.getElementById('h-food-teweinig').textContent = foodDaysHist.length > 0 ? Math.round(teweinig/foodDaysHist.length*100) + '%' : '—';
   document.getElementById('h-food-log-bar').style.width = pctLog + '%';
-  document.getElementById('h-food-log-pct').textContent = pctLog + t('history.pctFoodLoggedSuffix');
+  // Zonder afgesloten dag valt er geen percentage te geven ("0%" zou onjuist lijken terwijl er wel voeding is ingevuld).
+  document.getElementById('h-food-log-pct').textContent = totalVoeding > 0 ? pctLog + t('history.pctFoodLoggedSuffix') : t('history.foodLogPct.none');
 
   // ── Signalen voor coach ──
   const signals = [];
