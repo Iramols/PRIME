@@ -191,17 +191,63 @@ function renderHistory() {
   renderMacroTrendChart();
 }
 
+// ---- Periode-keuze voor de trendgrafieken energie, calorieën en macro's (zelfde knoppen als gewicht en water) ----
+const _trendRange = { energy: 90, kcal: 90, macro: 90 };
+function trendKiesRange(naam, n) {
+  _trendRange[naam] = n;
+  ({ energy: renderEnergyChart, kcal: renderKcalTrendChart, macro: renderMacroTrendChart })[naam]();
+}
+function trendChips(naam) {
+  return '<div class="wg-chips">' + [90, 180, 365].map(function(n) {
+    return '<button type="button" class="wg-chip' + (n === _trendRange[naam] ? ' on' : '') + '" onclick="trendKiesRange(\'' + naam + '\',' + n + ')">' + t('weight.range.' + n) + '</button>';
+  }).join('') + '</div>';
+}
+// punten: oplopend op datum. Beperkt tot de gekozen periode; bij 6 maanden en 1 jaar het gemiddelde per week, maar alleen als de
+// gegevens minstens 4 weken beslaan (anders blijven er te weinig punten over). Per veld tellen alleen waarden die er zijn (niet null).
+function trendPunten(punten, range, velden) {
+  const grens = localDateStr(new Date(Date.now() - range * 86400000));
+  const in_ = punten.filter(function(p) { return p.date >= grens; });
+  if (range <= 90 || in_.length < 2) return { punten: in_, perWeek: false };
+  const dagNr = function(d) { return Math.round(new Date(d + 'T12:00:00').getTime() / 86400000); };
+  const start = dagNr(in_[0].date);
+  if (dagNr(in_[in_.length - 1].date) - start + 1 < 28) return { punten: in_, perWeek: false };
+  const weken = new Map();
+  in_.forEach(function(p) {
+    const w = Math.floor((dagNr(p.date) - start) / 7);
+    if (!weken.has(w)) weken.set(w, []);
+    weken.get(w).push(p);
+  });
+  const uit = Array.from(weken.values()).map(function(groep) {
+    const punt = { date: groep[0].date };
+    velden.forEach(function(v) {
+      const w = groep.map(function(p) { return p[v]; }).filter(function(x) { return x != null; });
+      punt[v] = w.length ? w.reduce(function(a, b) { return a + b; }, 0) / w.length : null;
+    });
+    return punt;
+  });
+  return { punten: uit, perWeek: true };
+}
+function trendSub(id, basis, perWeek) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = t(basis + (perWeek ? 'Week' : 'Day'));
+}
+function trendMelding(naam, sleutel) {
+  return trendChips(naam) + '<div style="text-align:center;padding:20px;color:var(--muted);font-size:13px">' + t(sleutel) + '</div>';
+}
+
 function renderEnergyChart() {
   const el = document.getElementById('energy-chart');
   if (!el) return;
 
-  const data = history
+  const alle = history
     .filter(h => h.checkout && h.checkout.energy > 0)
-    .slice(0, 30)
-    .reverse();
+    .map(h => ({ date: h.date, energie: h.checkout.energy }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const { punten: data, perWeek } = trendPunten(alle, _trendRange.energy, ['energie']);
+  trendSub('energy-chart-sub', 'history.energyTrendSub', perWeek);
 
   if (data.length < 2) {
-    el.innerHTML = '<div style="text-align:center;padding:20px;color:var(--muted);font-size:13px">' + t('history.energyChartHint') + '</div>';
+    el.innerHTML = trendMelding('energy', 'history.energyChartHint');
     return;
   }
 
@@ -228,7 +274,7 @@ function renderEnergyChart() {
 
   // Polyline + subtel verloop-vlak eronder (zelfde sage als de lijn, zie
   // toelichting bij de nieuwe look van de Voortgang-grafieken hieronder).
-  const pts = data.map((h, i) => `${xPos(i)},${yPos(h.checkout.energy)}`).join(' ');
+  const pts = data.map((h, i) => `${xPos(i)},${yPos(h.energie)}`).join(' ');
   const vlak = `${padL},${yPos(1)} ` + pts + ` ${xPos(n - 1)},${yPos(1)}`;
 
   // X-labels: toon max 6 datums
@@ -239,7 +285,7 @@ function renderEnergyChart() {
     return `<text x="${xPos(i)}" y="${H - 4}" text-anchor="middle" font-size="8" fill="#aaa">${d.getDate()}/${d.getMonth() + 1}</text>`;
   }).join('');
 
-  el.innerHTML = `
+  el.innerHTML = trendChips('energy') + `
     <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">
       <defs><linearGradient id="egyFill" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#4a7c59" stop-opacity="0.14"/>
@@ -355,20 +401,22 @@ function renderKcalTrendChart() {
   // Voeding-voortgang: een plan is geen inname.
   const data = Object.keys(foodDays)
     .filter(dateStr => foodDays[dateStr] && foodDays[dateStr].length && dateStr <= _tmVandaag && sumItems(foodDays[dateStr].filter(isEatenItem)).kcal > 0)
-    .sort()
-    .slice(-30)
-    .map(dateStr => ({
-      date: dateStr,
-      kcal: Math.round(sumItems(foodDays[dateStr].filter(isEatenItem)).kcal)
-    }));
+    .sort();
+  // De grenslijnen volgen de band van elke dag (voedingsfase); zonder de optie zijn het twee vaste lijnen.
+  const alle = data.map(dateStr => {
+    const band = macroDoelRange(getDagDoel(dateStr).kcal, 'kcal', undefined, dateStr);
+    return { date: dateStr, kcal: Math.round(sumItems(foodDays[dateStr].filter(isEatenItem)).kcal), min: band.min, max: band.max };
+  });
+  const keuze = trendPunten(alle, _trendRange.kcal, ['kcal', 'min', 'max']);
+  const punten = keuze.punten.map(p => ({ date: p.date, kcal: Math.round(p.kcal), min: Math.round(p.min), max: Math.round(p.max) }));
+  trendSub('kcal-chart-sub', 'history.calorieTrendSub', keuze.perWeek);
 
-  if (data.length < 2) {
-    el.innerHTML = '<div style="text-align:center;padding:20px;color:var(--muted);font-size:13px">' + t('history.calorieChartHint') + '</div>';
+  if (punten.length < 2) {
+    el.innerHTML = trendMelding('kcal', 'history.calorieChartHint');
     return;
   }
 
-  // De grenslijnen volgen de band van elke dag (voedingsfase); zonder de optie zijn het twee vaste lijnen.
-  const bands = data.map(d => macroDoelRange(getDagDoel(d.date).kcal, 'kcal', undefined, d.date));
+  const bands = punten;
   const maxLimiet = Math.max(...bands.map(b => b.max));
 
   const W = 300, H = 110;
@@ -377,11 +425,11 @@ function renderKcalTrendChart() {
   const padL = 46, padR = 28, padT = 10, padB = 22;
   const cW = W - padL - padR;
   const cH = H - padT - padB;
-  const n = data.length;
+  const n = punten.length;
 
   // yMax houdt ook rekening met de limietlijnen, anders vallen die buiten
   // beeld als alle gelogde dagen (ver) onder het doel zaten.
-  const maxKcal = Math.max(...data.map(d => d.kcal), maxLimiet, 1);
+  const maxKcal = Math.max(...punten.map(d => d.kcal), maxLimiet, 1);
   const yMax = Math.max(Math.ceil(maxKcal * 1.15 / 500) * 500, 500);
   const stepSize = yMax <= 2000 ? 500 : 1000;
 
@@ -410,17 +458,17 @@ function renderKcalTrendChart() {
   const limietLijnen = ['min', 'max'].map(key => '<path d="' + stapPad(key) + '" fill="none" stroke="#c8855a" stroke-width="1" stroke-dasharray="4,3"/>' +
     '<text x="' + (W - padR + 3) + '" y="' + (yPos(bands[n - 1][key]) + 3) + '" text-anchor="start" font-size="8" fill="#c8855a">' + bands[n - 1][key] + '</text>').join('');
 
-  const pts = data.map((d, i) => `${xPos(i)},${yPos(d.kcal)}`).join(' ');
+  const pts = punten.map((d, i) => `${xPos(i)},${yPos(d.kcal)}`).join(' ');
   const vlak = `${padL},${yPos(0)} ` + pts + ` ${xPos(n - 1)},${yPos(0)}`;
 
   const step = Math.max(1, Math.floor(n / 6));
-  const xLabels = data.map((d, i) => {
+  const xLabels = punten.map((d, i) => {
     if (i !== n - 1 && (i % step !== 0 || n - 1 - i < step)) return ''; // laatste datum altijd; een stapdatum vlak ervoor overslaan
     const dt = new Date(d.date + 'T00:00:00');
     return `<text x="${xPos(i)}" y="${H - 4}" text-anchor="middle" font-size="8" fill="#aaa">${dt.getDate()}/${dt.getMonth() + 1}</text>`;
   }).join('');
 
-  el.innerHTML = `
+  el.innerHTML = trendChips('kcal') + `
     <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">
       <defs><linearGradient id="kcalFill" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#4a7c59" stop-opacity="0.14"/>
@@ -476,10 +524,9 @@ function renderMacroTrendChart() {
   }
 
   const _tmVandaag = localDateStr();
-  const data = Object.keys(foodDays)
+  const alle = Object.keys(foodDays)
     .filter(dateStr => foodDays[dateStr] && foodDays[dateStr].some(isEatenItem) && dateStr <= _tmVandaag)
     .sort()
-    .slice(-30)
     .map(dateStr => {
       const tot = foodDays[dateStr].filter(isEatenItem).reduce((a,i) => ({
         prot: a.prot + (i.prot||0), carb: a.carb + (i.carb||0), fat: a.fat + (i.fat||0)
@@ -487,14 +534,18 @@ function renderMacroTrendChart() {
       return { date: dateStr, prot: Math.round(tot.prot), carb: Math.round(tot.carb), fat: Math.round(tot.fat) };
     });
 
+  const keuze = trendPunten(alle, _trendRange.macro, ['prot', 'fat', 'carb']);
+  const data = keuze.punten;
+  trendSub('macro-chart-sub', 'history.macroTrendSub', keuze.perWeek);
+
   if (data.length < 2) {
-    chartEl.innerHTML = '<div style="text-align:center;padding:20px;color:var(--muted);font-size:13px">' + t('history.calorieChartHint') + '</div>';
+    chartEl.innerHTML = trendMelding('macro', 'history.calorieChartHint');
     return;
   }
 
   const actieveSeries = SERIES.filter(s => macroTrendVisible[s.key]);
   if (!actieveSeries.length) {
-    chartEl.innerHTML = '<div style="text-align:center;padding:20px;color:var(--muted);font-size:13px">' + t('history.calorieChartNoneSelected') + '</div>';
+    chartEl.innerHTML = trendMelding('macro', 'history.calorieChartNoneSelected');
     return;
   }
 
@@ -534,7 +585,7 @@ function renderMacroTrendChart() {
     return `<text x="${xPos(i)}" y="${H - 4}" text-anchor="middle" font-size="8" fill="#aaa">${dt.getDate()}/${dt.getMonth() + 1}</text>`;
   }).join('');
 
-  chartEl.innerHTML = `
+  chartEl.innerHTML = trendChips('macro') + `
     <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">
       ${grid}
       ${lijnen}
