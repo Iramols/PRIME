@@ -34,7 +34,7 @@ function renderHistory() {
     });
     const trend = document.getElementById('h-energy-trend'); if (trend) trend.textContent = '';
     const bar = document.getElementById('h-food-log-bar'); if (bar) bar.style.width = '0%';
-    const pct = document.getElementById('h-food-log-pct'); if (pct) pct.textContent = t('history.foodLogPct.default');
+    const pct = document.getElementById('h-food-log-pct'); if (pct) pct.textContent = t('history.foodLogPct.none');
     const sig = document.getElementById('h-signals'); if (sig) sig.innerHTML = '<div style="font-size:13px;color:var(--muted)">' + t('history.noData') + '</div>';
     // Ook zonder ingecheckte of afgesloten dag zijn gewicht, water, voeding en training al ingevuld: die gewoon tonen.
     try {
