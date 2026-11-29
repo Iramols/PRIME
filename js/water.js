@@ -272,7 +272,7 @@ function renderWaterChart() {
   const chips = '<div class="wg-chips">' + [90, 180, 365].map(function(n) {
     return '<button type="button" class="wg-chip' + (n === _waRange ? ' on' : '') + '" onclick="waKiesRange(' + n + ')">' + t('weight.range.' + n) + '</button>';
   }).join('') + '</div>';
-  const perWeek = _waRange === 365;
+  const perWeek = _waRange === 365 && d.length >= 28; // bij minder dan 4 weken gegevens gewoon per dag, anders blijven er te weinig weekpunten over
   if (sub) sub.textContent = t(perWeek ? 'water.trend.subWeek' : 'water.trend.subDay');
   if (d.length < 2) {
     el.innerHTML = chips + '<div style="text-align:center;padding:20px;color:var(--muted);font-size:13px">' + t('water.trend.hint') + '</div>';
