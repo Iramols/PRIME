@@ -1395,28 +1395,36 @@ function openPortionModal(productId, tijdelijk) {
   }
 
   const portieDiv = document.getElementById('pm-portie-btns');
+  _portieGewichtGewijzigd = false;
   if (p.portie) {
     _portieAantal = 1;
     const portieLabel = dispField(p.portie, 'label');
+    const stuk = portieLabel.toLowerCase();
     portieDiv.innerHTML =
       '<div style="font-size:12px;font-weight:600;color:var(--charcoal);margin-bottom:6px;margin-top:4px">' + t('portion.choiceLabel') + '</div>' +
       '<div style="display:flex;gap:8px;margin-bottom:10px">' +
-        '<button id="portie-btn-1" onclick="selectPortie(' + p.portie.gram + ')" ' +
+        '<button id="portie-btn-1" onclick="selectPortie(true)" ' +
           'style="flex:1;padding:8px;border-radius:8px;border:1.5px solid var(--sage);background:var(--sage);color:white;font-size:12px;font-weight:600;cursor:pointer;font-family:\'DM Sans\',sans-serif">' +
           portieLabel + '</button>' +
-        '<button id="portie-btn-100" onclick="selectPortie(100)" ' +
+        '<button id="portie-btn-100" onclick="selectPortie(false)" ' +
           'style="flex:1;padding:8px;border-radius:8px;border:1.5px solid var(--sand-dark);background:var(--white);color:var(--charcoal);font-size:12px;font-weight:600;cursor:pointer;font-family:\'DM Sans\',sans-serif">' +
           '100g</button>' +
       '</div>' +
-      '<div id="portie-stepper" style="display:flex;align-items:center;gap:10px;margin-bottom:12px">' +
-        '<span style="font-size:12px;color:var(--muted);flex:1">' + t('portion.amountOf', { label: portieLabel.toLowerCase(), gram: p.portie.gram }) + '</span>' +
-        '<button onclick="portieAantal(-1)" style="width:32px;height:32px;border-radius:50%;border:1.5px solid var(--sand-dark);background:var(--white);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:\'DM Sans\',sans-serif">−</button>' +
-        '<span id="portie-aantal" style="font-size:18px;font-weight:700;min-width:24px;text-align:center">1</span>' +
-        '<button onclick="portieAantal(1)" style="width:32px;height:32px;border-radius:50%;border:1.5px solid var(--sage);background:var(--sage);color:white;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:\'DM Sans\',sans-serif">+</button>' +
+      '<div id="portie-stepper">' +
+        '<label class="portie-rij"><span>' + t('portion.weightOf', { label: stuk }) + '</span>' +
+          '<input type="number" id="portie-gewicht" inputmode="decimal" min="1" max="2000" step="any" value="' + eigenPortieGram(p) + '" oninput="portieGewichtInput()"><span class="portion-unit">g</span></label>' +
+        '<div class="portie-rij"><span>' + t('portion.count') + '</span>' +
+          '<button onclick="portieAantal(-1)" style="width:32px;height:32px;border-radius:50%;border:1.5px solid var(--sand-dark);background:var(--white);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:\'DM Sans\',sans-serif">−</button>' +
+          '<span id="portie-aantal" style="font-size:18px;font-weight:700;min-width:24px;text-align:center">1</span>' +
+          '<button onclick="portieAantal(1)" style="width:32px;height:32px;border-radius:50%;border:1.5px solid var(--sage);background:var(--sage);color:white;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:\'DM Sans\',sans-serif">+</button>' +
+        '</div>' +
       '</div>';
-    document.getElementById('pm-gram').value = p.portie.gram;
+    zetPortieModus(true);
+    document.getElementById('pm-gram').value = eigenPortieGram(p);
+    pmPerPortie(eigenPortieGram(p));
   } else {
     portieDiv.innerHTML = '';
+    zetPortieModus(false);
     document.getElementById('pm-gram').value = 100;
   }
 
@@ -1477,21 +1485,45 @@ function openPmDatePicker() {
 }
 
 let _portieAantal = 1;
+let _portieModus = false; // true: aantal x gewicht per stuk; false: los aantal gram
+let _portieGewichtGewijzigd = false; // alleen dan wordt het gewicht onthouden
 
-function selectPortie(gram) {
+// Het zelf ingestelde gewicht van 1 portie (onthouden per product, key prime_portiegewicht), anders dat van het product.
+function eigenPortieGram(p) {
+  if (!p || !p.portie) return 0;
+  const eigen = portieGewicht[p.id];
+  return eigen > 0 ? eigen : p.portie.gram;
+}
+
+function portieGewichtNu() {
+  const el = document.getElementById('portie-gewicht');
+  const v = el ? parseFloat(el.value) : 0;
+  return v > 0 ? v : 0;
+}
+
+// De regel "per portie (...)" bovenin rekent mee met het ingevulde gewicht.
+function pmPerPortie(gram) {
   const p = currentPortionProduct;
-  if (!p || !p.portie) return;
-  const isPortie = gram === p.portie.gram;
-  if (isPortie) {
-    _portieAantal = 1;
-    document.getElementById('pm-gram').value = p.portie.gram;
-    const aantalEl = document.getElementById('portie-aantal');
-    if (aantalEl) aantalEl.textContent = '1';
-  } else {
-    document.getElementById('pm-gram').value = gram;
+  const el = document.getElementById('pm-perportie');
+  if (!el || !p || !p.portie || !(gram > 0)) return;
+  const w = portieWaarden(Object.assign({}, p, { portie: Object.assign({}, p.portie, { gram: gram }) }));
+  el.textContent = t('portion.perPortion', { label: w.label, gram: w.gram }) + ` ${w.kcal} kcal · ${w.prot}g ${t('portion.protein')} · ${w.carb}g ${t('portion.carbs')} · ${w.fat}g ${t('portion.fat')}`;
+}
+
+// In portiemodus is het gramveld het uitgerekende totaal (niet invulbaar), anders vul je zelf de grammen in.
+function zetPortieModus(isPortie) {
+  _portieModus = isPortie;
+  const gramEl = document.getElementById('pm-gram');
+  gramEl.readOnly = isPortie;
+  gramEl.classList.toggle('totaal', isPortie);
+  const eenheid = document.querySelector('#portion-modal .portion-input-row .portion-unit');
+  if (eenheid) {
+    const key = isPortie ? 'portion.totalUnit' : 'portion.gram';
+    eenheid.setAttribute('data-i18n', key);
+    eenheid.textContent = t(key);
   }
   const stepper = document.getElementById('portie-stepper');
-  if (stepper) stepper.style.display = isPortie ? 'flex' : 'none';
+  if (stepper) stepper.style.display = isPortie ? 'block' : 'none';
   const btn1   = document.getElementById('portie-btn-1');
   const btn100 = document.getElementById('portie-btn-100');
   if (btn1) {
@@ -1504,7 +1536,27 @@ function selectPortie(gram) {
     btn100.style.color       = !isPortie ? 'white' : 'var(--charcoal)';
     btn100.style.borderColor = !isPortie ? 'var(--sage)' : 'var(--sand-dark)';
   }
+}
+
+function zetPortieTotaal() {
+  const g = portieGewichtNu();
+  document.getElementById('pm-gram').value = Math.round(_portieAantal * g * 10) / 10;
+  pmPerPortie(g);
   updatePortionPreview();
+}
+
+function selectPortie(isPortie) {
+  const p = currentPortionProduct;
+  if (!p || !p.portie) return;
+  zetPortieModus(isPortie);
+  if (isPortie) {
+    _portieAantal = 1;
+    document.getElementById('portie-aantal').textContent = '1';
+    zetPortieTotaal();
+  } else {
+    document.getElementById('pm-gram').value = 100;
+    updatePortionPreview();
+  }
 }
 
 function portieAantal(delta) {
@@ -1512,8 +1564,12 @@ function portieAantal(delta) {
   if (!p || !p.portie) return;
   _portieAantal = Math.max(1, _portieAantal + delta);
   document.getElementById('portie-aantal').textContent = _portieAantal;
-  document.getElementById('pm-gram').value = _portieAantal * p.portie.gram;
-  updatePortionPreview();
+  zetPortieTotaal();
+}
+
+function portieGewichtInput() {
+  _portieGewichtGewijzigd = true;
+  zetPortieTotaal();
 }
 
 function closePortionModal() {
@@ -1582,6 +1638,17 @@ function addProductToLog() {
     type: 'product',
     eaten: false
   };
+
+  // Aantal x gewicht per stuk: het gewicht bij het item bewaren, en onthouden als het is aangepast.
+  const perStuk = p.portie && _portieModus ? portieGewichtNu() : 0;
+  if (perStuk) {
+    values.portieGram = perStuk;
+    if (_portieGewichtGewijzigd && !p._tijdelijk) {
+      if (perStuk === p.portie.gram) delete portieGewicht[p.id];
+      else portieGewicht[p.id] = perStuk;
+      syncSet('prime_portiegewicht', portieGewicht);
+    }
+  }
 
   // Voor een weekmenu toevoegen i.p.v. aan een dag (zie weekmenu.js).
   if (typeof wmOnItemAdded === 'function' && wmOnItemAdded(values)) return;
@@ -1657,10 +1724,18 @@ function editLogItem(dateStr, logId) {
     const _copyBtn2 = document.getElementById('pm-copy-btn');
     if (_copyBtn2) _copyBtn2.style.display = 'none';
     document.getElementById('pm-gram').value = item.gram;
-    // De teller op het gelogde aantal porties zetten (anders staat er "1" bij bv. 3 repen).
-    const _aantal = portieAantalVan(currentPortionProduct, item.gram);
-    const _aantalEl = document.getElementById('portie-aantal');
-    if (_aantal && _aantalEl) { _portieAantal = _aantal; _aantalEl.textContent = _aantal; }
+    // Gelogd als aantal porties: gewicht per stuk en teller terugzetten. Anders als los aantal gram openen.
+    if (currentPortionProduct.portie) {
+      const _perStuk = itemPortieGram(item, currentPortionProduct);
+      const _aantal = _perStuk ? portieAantalVan(currentPortionProduct, item.gram, _perStuk) : 0;
+      zetPortieModus(!!_aantal);
+      if (_aantal) {
+        _portieAantal = _aantal;
+        document.getElementById('portie-aantal').textContent = _aantal;
+        document.getElementById('portie-gewicht').value = _perStuk;
+        pmPerPortie(_perStuk);
+      }
+    }
     currentMoment = item.moment;
     setActiveMomentBtn('#portion-modal', item.moment);
     updatePortionPreview();
@@ -1742,19 +1817,30 @@ function logItemPhoto(item) {
 // macro's), klikbaar om te bewerken. Gedeeld tussen "Vandaag"
 // (renderDayLog hieronder) en een dag-kaart in Weekplanning
 // (fwBouwDagKaart in foodweek.js), zodat ze er identiek uitzien.
-// Hoeveel hele porties zijn dit? 0 als het product geen portie heeft of het gewicht geen heel aantal porties is.
-function portieAantalVan(p, gram) {
-  if (!p || !p.portie || !(p.portie.gram > 0)) return 0;
-  const n = gram / p.portie.gram;
+// Hoeveel hele porties zijn dit (bij perStuk gram per portie)? 0 als het geen heel aantal is of het product geen portie heeft.
+function portieAantalVan(p, gram, perStuk) {
+  const per = perStuk || (p && p.portie && p.portie.gram);
+  if (!p || !p.portie || !(per > 0)) return 0;
+  const n = gram / per;
   const heel = Math.round(n);
   return heel >= 1 && Math.abs(n - heel) < 0.001 ? heel : 0;
+}
+
+// Gewicht per stuk van een gelogd item: wat erbij bewaard is, anders dat van het product, anders het eigen gewicht (bv. via spraak).
+function itemPortieGram(item, p) {
+  if (!p || !p.portie) return 0;
+  if (item.portieGram > 0) return item.portieGram;
+  if (portieAantalVan(p, item.gram)) return p.portie.gram;
+  const eigen = eigenPortieGram(p);
+  return portieAantalVan(p, item.gram, eigen) ? eigen : 0;
 }
 
 // "3 × reep · " voor een gelogd product met een heel aantal porties, anders leeg.
 function logItemPortieTekst(item) {
   if (!item.productId) return '';
   const p = getAllProducts().find(x => x.id === item.productId);
-  const aantal = portieAantalVan(p, item.gram);
+  const per = itemPortieGram(item, p);
+  const aantal = per ? portieAantalVan(p, item.gram, per) : 0;
   if (!aantal) return '';
   const label = String(dispField(p.portie, 'label') || '').replace(/^1\s+/, '');
   if (!label) return '';
@@ -3737,7 +3823,7 @@ function vzLeesTekst(tekst) {
 function vzGram(regel, product) {
   const n = regel.aantal === null ? 1 : regel.aantal;
   const e = regel.eenheid;
-  const portie = product && product.portie && product.portie.gram;
+  const portie = product && product.portie && eigenPortieGram(product);
   if (e && VZ_EENHEDEN[e] !== null && VZ_EENHEDEN[e] !== undefined) {
     // een sneetje/boterham: de portie van het product gaat voor als die er is
     if (VZ_SNEE.indexOf(e) !== -1 && portie) return { gram: Math.round(n * portie), geschat: false };

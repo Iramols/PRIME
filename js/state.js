@@ -73,6 +73,8 @@ let customExercises = JSON.parse(localStorage.getItem('prime_custom_exercises') 
 // Voeding per datum (t.b.v. Weekplanning): { 'YYYY-MM-DD': [logitem, ...] }.
 // dayLog is altijd de array voor currentLogDate — zie switchLogDate() in food.js.
 let foodDays = JSON.parse(localStorage.getItem('prime_food_days') || '{}');
+// Zelf ingesteld gewicht van 1 portie per product: { productId: gram } (zie food.js eigenPortieGram).
+let portieGewicht = JSON.parse(localStorage.getItem('prime_portiegewicht') || '{}');
 // Dagstatus per datum: { 'JJJJ-MM-DD': 'rust' | 'ziek' | 'vrij' }; ontbreekt een datum, dan is het een normale dag (zie checkin.js).
 let dagStatus = JSON.parse(localStorage.getItem('prime_dagstatus') || '{}');
 // Voedingsfase per datum (alleen met de Config-optie Voedingsfase): { 'JJJJ-MM-DD': { fase: 'maintain'|'cut'|'bulk', refeed: true|false } }
