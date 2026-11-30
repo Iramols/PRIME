@@ -1657,6 +1657,10 @@ function editLogItem(dateStr, logId) {
     const _copyBtn2 = document.getElementById('pm-copy-btn');
     if (_copyBtn2) _copyBtn2.style.display = 'none';
     document.getElementById('pm-gram').value = item.gram;
+    // De teller op het gelogde aantal porties zetten (anders staat er "1" bij bv. 3 repen).
+    const _aantal = portieAantalVan(currentPortionProduct, item.gram);
+    const _aantalEl = document.getElementById('portie-aantal');
+    if (_aantal && _aantalEl) { _portieAantal = _aantal; _aantalEl.textContent = _aantal; }
     currentMoment = item.moment;
     setActiveMomentBtn('#portion-modal', item.moment);
     updatePortionPreview();
@@ -1738,6 +1742,25 @@ function logItemPhoto(item) {
 // macro's), klikbaar om te bewerken. Gedeeld tussen "Vandaag"
 // (renderDayLog hieronder) en een dag-kaart in Weekplanning
 // (fwBouwDagKaart in foodweek.js), zodat ze er identiek uitzien.
+// Hoeveel hele porties zijn dit? 0 als het product geen portie heeft of het gewicht geen heel aantal porties is.
+function portieAantalVan(p, gram) {
+  if (!p || !p.portie || !(p.portie.gram > 0)) return 0;
+  const n = gram / p.portie.gram;
+  const heel = Math.round(n);
+  return heel >= 1 && Math.abs(n - heel) < 0.001 ? heel : 0;
+}
+
+// "3 × reep · " voor een gelogd product met een heel aantal porties, anders leeg.
+function logItemPortieTekst(item) {
+  if (!item.productId) return '';
+  const p = getAllProducts().find(x => x.id === item.productId);
+  const aantal = portieAantalVan(p, item.gram);
+  if (!aantal) return '';
+  const label = String(dispField(p.portie, 'label') || '').replace(/^1\s+/, '');
+  if (!label) return '';
+  return aantal + ' × ' + label.replace(/&/g, '&amp;').replace(/</g, '&lt;') + ' · ';
+}
+
 function renderLogItemCard(dateStr, item) {
   const photo = logItemPhoto(item);
   const isEaten = isEatenItem(item);
@@ -1763,7 +1786,7 @@ function renderLogItemCard(dateStr, item) {
         <div style="flex:1;min-width:120px">
           <div style="font-weight:600;font-size:13px;margin-bottom:2px">${logItemDisplayName(item)} <span id="food-tag-${item.logId}" style="font-size:10px;font-weight:500;padding:2px 7px;border-radius:10px;vertical-align:middle;${isEaten ? 'background:var(--sage-light);color:var(--sage)' : 'background:var(--sand);color:var(--muted)'}">${isEaten ? t('food.eatenTag') : t('food.plannedTag')}</span></div>
           <div style="font-size:11px;color:var(--muted)">
-            ${item.type === 'meal' ? t('food.log.mealTag') + ' · ' : ''}${item.gram}g · ${item.kcal} kcal
+            ${item.type === 'meal' ? t('food.log.mealTag') + ' · ' : ''}${logItemPortieTekst(item)}${item.gram}g · ${item.kcal} kcal
           </div>
           <div style="font-size:11px;color:var(--muted)">${t('food.macroFull.protein')}: ${Math.round(item.prot)}g · ${t('food.macroFull.carbs')}: ${Math.round(item.carb)}g · ${t('food.macroFull.fat')}: ${Math.round(item.fat)}g</div>
         </div>
