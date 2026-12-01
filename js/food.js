@@ -17,9 +17,18 @@ function switchFoodTab(tab) {
   if (typeof wmOnTab === 'function') wmOnTab(tab);
 }
 
+// Broodproducten zonder eigen foto tonen de foto van Volkoren brood. Alleen een kopie om te tonen: er wordt niets opgeslagen,
+// en een eigen foto gaat altijd voor.
+function metBroodFoto(p) {
+  if (!p || p.photo || !/brood/i.test(p.name || '')) return p;
+  const brood = PRODUCTS.find(x => x.id === 'gr2');
+  const foto = (brood && brood.photo) || ('images/producten/gr2.jpg?v=' + PRODUCT_PHOTO_VERSION);
+  return Object.assign({}, p, { photo: foto });
+}
+
 // Combineert de vaste productcatalogus met de eigen producten van deze klant.
 function getAllProducts() {
-  return [...PRODUCTS, ...customProducts];
+  return [...PRODUCTS, ...customProducts].map(metBroodFoto);
 }
 
 // ========== VOEDING PER DATUM (t.b.v. Weekplanning) ==========
@@ -421,7 +430,7 @@ function renderAddProductTab() {
       <span style="font-size:18px;line-height:1">⚖️</span><span>${t('food.pb.tile')}</span>
     </div>`;
   // Bovenaan een eigen rij met de acties (toevoegen, scannen, portie voor meerdere); daaronder de opgeslagen producten.
-  el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">` + tegel + scanTegel + portieTegel + `</div><div class="product-grid">` + lijst.map(p => `
+  el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">` + tegel + scanTegel + portieTegel + `</div><div class="product-grid">` + lijst.map(metBroodFoto).map(p => `
     <div class="product-card" onclick="openOwnProductModal('${p.id}')">
       <span class="prod-label prod-label-own">${t('food.label.own')}</span>
       ${p.photo ? `<div class="product-photo"><img src="${p.photo}" style="width:100%;height:100%;object-fit:cover;display:block"></div>` : `<div class="product-icon">${p.icon || '🍽️'}</div>`}
