@@ -319,6 +319,16 @@ function initInner() {
     if (!offline && bewaarOpenCheckin()) renderHome();
   }).catch(function(e) { console.error('bewaarOpenCheckin:', e); });
 
+  // HP-programma's (gedeeld) meteen ophalen: zonder deze lijst weet de app niet welke oefeningen bij een ingeplande HP-dag
+  // horen en bleven dashboard en check-out leeg tot je bij Training was geweest. Alleen opnieuw tekenen als er iets veranderde.
+  probeOffline().then(function(offline) {
+    if (offline) return;
+    const voor = localStorage.getItem('prime_prime_programmas') || '';
+    return primeProgRefreshFromCloud().then(function() {
+      if ((localStorage.getItem('prime_prime_programmas') || '') !== voor) refreshNaSessieWijziging();
+    });
+  }).catch(function(e) { console.error('HP-programmas bij opstarten:', e); });
+
   // Na een automatische verversing (zie verversBijTerugkeer() in cloud.js) even melden dat er nieuwe gegevens zijn binnengehaald.
   try {
     if (sessionStorage.getItem('prime_data_ververst')) {
