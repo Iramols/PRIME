@@ -3346,8 +3346,8 @@ function bcToonKaart() {
     '<div style="font-size:11px;color:var(--muted);margin-bottom:10px">' + t('food.scan.per100') + '</div>' +
     ((!bestaand && p.ontbreekt && p.ontbreekt.length) ? '<div style="font-size:12px;color:var(--accent);font-weight:600;margin-bottom:6px">' + t('food.scan.missing', { list: p.ontbreekt.join(', ') }) + '</div>' : '') +
     (!bestaand ? '<div style="font-size:12px;color:var(--muted);background:var(--sand);border-radius:8px;padding:8px 10px;margin-bottom:12px">' + t('food.scan.unverified') + '</div>' : '') +
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
-      '<label style="font-size:11px;color:var(--muted)">' + t('food.scan.gram') + '<input type="number" id="bc-gram" min="1" step="1" value="100" oninput="bcKaartRekenen()" style="width:100%;' + stijlInvoer + '"></label>' +
+    _bcHoeveelheidHtml(bestaand, stijlInvoer) +
+    '<div style="margin-bottom:8px">' +
       '<label style="font-size:11px;color:var(--muted)">' + t('food.scan.moment') + '<select id="bc-moment" style="width:100%;' + stijlInvoer + '">' + momenten.map(m => '<option value="' + m + '">' + t('moment.' + m) + '</option>').join('') + '</select></label>' +
     '</div>' +
     '<label style="display:block;font-size:11px;color:var(--muted);margin-bottom:8px">' + t('food.scan.day') + '<span class="date-icon-wrap"><input type="date" id="bc-datum" value="' + standaardDatum + '" style="width:100%;' + stijlInvoer + '"><span class="date-icon" aria-hidden="true">📅</span></span></label>' +
@@ -3361,7 +3361,7 @@ function bcToonKaart() {
       ((bestaand && isPrimeCoach()) ? '<button class="btn-sm coach-only-btn" onclick="bcBewerkBestaand()">✏️ ' + t('common.edit') + '</button>' : '') +
       '<button class="btn-sm" onclick="closeBarcodeScanner()">' + t('food.addMeal.cancel') + '</button>' +
     '</div>';
-  bcKaartRekenen();
+  bcPortieStart();
 }
 
 // Eiwit, koolhydraten of vet gewijzigd: kcal opnieuw uitrekenen (4/4/9), daarna de totalen.
@@ -3369,6 +3369,144 @@ function bcMacroInput() {
   const g = id => parseFloat(document.getElementById(id).value) || 0;
   document.getElementById('bc-e-kcal').value = Math.round(g('bc-e-prot') * 4 + g('bc-e-carb') * 4 + g('bc-e-fat') * 9);
   bcKaartRekenen();
+}
+
+// ---- Hoeveelheid op de scankaart: zelfde keuze als bij een product kiezen (bv. "1 potje" of 100g) ----
+let _bcPortie = { aan: false, aantal: 1, gewichtGewijzigd: false };
+
+// Mag hier een portie worden aangemaakt? Bij een nieuw product en een eigen product altijd; bij een product dat voor
+// iedereen geldt alleen de coach.
+function _bcMagPortieMaken() {
+  if (!_bcBestaand) return true;
+  if (_bcBestaand.portie && _bcBestaand.portie.gram > 0) return false;
+  return customProducts.some(c => c.id === _bcBestaand.id) || isPrimeCoach();
+}
+
+function _bcHoeveelheidHtml(bestaand, stijlInvoer) {
+  const heeft = !!(bestaand && bestaand.portie && bestaand.portie.gram > 0);
+  let html = '';
+  if (_bcMagPortieMaken()) {
+    const voorIedereen = bestaand && !customProducts.some(c => c.id === bestaand.id);
+    html += '<div style="font-size:11px;color:var(--muted);margin-bottom:4px">' + t('food.add.portie') + '</div>' +
+      '<div class="ap-portie-rij" style="margin-bottom:6px">' +
+        '<input type="number" id="bc-portie-gram" min="0" step="1" inputmode="decimal" placeholder="' + escapeHtml(t('food.add.portieGram')) + '" oninput="bcPortieNieuwInput()">' +
+        '<input type="text" id="bc-portie-naam" maxlength="30" placeholder="' + escapeHtml(t('food.add.portieNaam')) + '" oninput="bcPortieNieuwInput()">' +
+      '</div>' +
+      (voorIedereen ? '<div style="font-size:11px;color:var(--muted);margin-bottom:8px">' + t('food.scan.portieVoorIedereen') + '</div>' : '');
+  }
+  const keuzeStijl = 'flex:1;padding:8px;border-radius:8px;border:1.5px solid var(--sand-dark);background:var(--white);color:var(--charcoal);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit';
+  const rond = 'width:32px;height:32px;border-radius:50%;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit;';
+  html += '<div id="bc-portie-blok" style="display:none">' +
+      '<div style="font-size:12px;font-weight:600;color:var(--charcoal);margin-bottom:6px">' + t('portion.choiceLabel') + '</div>' +
+      '<div style="display:flex;gap:8px;margin-bottom:10px">' +
+        '<button type="button" id="bc-keuze-portie" onclick="bcPortieKies(true)" style="' + keuzeStijl + '"></button>' +
+        '<button type="button" id="bc-keuze-gram" onclick="bcPortieKies(false)" style="' + keuzeStijl + '">100g</button>' +
+      '</div>' +
+      '<div id="bc-portie-velden">' +
+        (heeft ? '<label class="portie-rij"><span id="bc-gewicht-label"></span><input type="number" id="bc-portie-gewicht" inputmode="decimal" min="1" max="2000" step="any" value="' + eigenPortieGram(bestaand) + '" oninput="bcPortieGewicht()"><span class="portion-unit">g</span></label>' : '') +
+        '<div class="portie-rij"><span>' + t('portion.count') + '</span>' +
+          '<button type="button" onclick="bcPortieAantal(-1)" style="' + rond + 'border:1.5px solid var(--sand-dark);background:var(--white)">−</button>' +
+          '<span id="bc-aantal" style="font-size:18px;font-weight:700;min-width:24px;text-align:center">1</span>' +
+          '<button type="button" onclick="bcPortieAantal(1)" style="' + rond + 'border:1.5px solid var(--sage);background:var(--sage);color:white">+</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    '<label style="display:block;font-size:11px;color:var(--muted);margin-bottom:8px"><span id="bc-gram-label">' + t('food.scan.gram') + '</span>' +
+      '<input type="number" id="bc-gram" min="1" step="any" value="100" oninput="bcKaartRekenen()" style="width:100%;' + stijlInvoer + '"></label>';
+  return html;
+}
+
+// De portie die nu geldt: van het bestaande product, anders wat op de kaart is ingevuld. null = geen portie.
+function _bcPortieNu() {
+  const bestaand = _bcBestaand;
+  if (bestaand && bestaand.portie && bestaand.portie.gram > 0) {
+    const el = document.getElementById('bc-portie-gewicht');
+    const g = el ? parseFloat(el.value) : 0;
+    return { gram: g > 0 ? g : 0, label: dispField(bestaand.portie, 'label') };
+  }
+  const gramEl = document.getElementById('bc-portie-gram');
+  const g = gramEl ? Math.round(parseFloat(gramEl.value) * 10) / 10 : 0;
+  if (!(g > 0)) return null;
+  const naam = (document.getElementById('bc-portie-naam').value || '').trim();
+  return { gram: g, label: naam || t('food.add.portieStandaard') };
+}
+
+function bcPortieStart() {
+  const heeft = !!(_bcBestaand && _bcBestaand.portie && _bcBestaand.portie.gram > 0);
+  _bcPortie = { aan: heeft, aantal: 1, gewichtGewijzigd: false };
+  bcPortieTeken();
+}
+
+function bcPortieTeken() {
+  const blok = document.getElementById('bc-portie-blok');
+  const gramEl = document.getElementById('bc-gram');
+  if (!blok || !gramEl) return;
+  const portie = _bcPortieNu();
+  const aan = !!portie && _bcPortie.aan;
+  blok.style.display = portie ? 'block' : 'none';
+  document.getElementById('bc-portie-velden').style.display = aan ? 'block' : 'none';
+  if (portie) {
+    const knop = document.getElementById('bc-keuze-portie');
+    knop.textContent = portie.label;
+    const zet = (el, actief) => {
+      el.style.background = actief ? 'var(--sage)' : 'var(--white)';
+      el.style.color = actief ? 'white' : 'var(--charcoal)';
+      el.style.borderColor = actief ? 'var(--sage)' : 'var(--sand-dark)';
+    };
+    zet(knop, aan);
+    zet(document.getElementById('bc-keuze-gram'), !aan);
+    const gl = document.getElementById('bc-gewicht-label');
+    if (gl) gl.textContent = t('portion.weightOf', { label: portie.label.toLowerCase() });
+    document.getElementById('bc-aantal').textContent = _bcPortie.aantal;
+  }
+  gramEl.readOnly = aan;
+  gramEl.style.background = aan ? 'var(--sand)' : 'var(--white)';
+  document.getElementById('bc-gram-label').textContent = aan ? t('food.scan.gramTotaal') : t('food.scan.gram');
+  if (aan) gramEl.value = Math.round(_bcPortie.aantal * portie.gram * 10) / 10;
+  bcKaartRekenen();
+}
+
+function bcPortieKies(portie) {
+  _bcPortie.aan = portie;
+  _bcPortie.aantal = 1;
+  if (!portie) document.getElementById('bc-gram').value = 100;
+  bcPortieTeken();
+}
+function bcPortieAantal(delta) {
+  _bcPortie.aantal = Math.max(1, _bcPortie.aantal + delta);
+  bcPortieTeken();
+}
+function bcPortieGewicht() {
+  _bcPortie.gewichtGewijzigd = true;
+  bcPortieTeken();
+}
+// Zelf een portie invullen: zodra er een gewicht staat, verschijnt de keuze en staat die aan.
+function bcPortieNieuwInput() {
+  const wasZichtbaar = document.getElementById('bc-portie-blok').style.display !== 'none';
+  const portie = _bcPortieNu();
+  if (portie && !wasZichtbaar) { _bcPortie.aan = true; _bcPortie.aantal = 1; }
+  if (!portie && wasZichtbaar && _bcPortie.aan) { _bcPortie.aan = false; document.getElementById('bc-gram').value = 100; }
+  bcPortieTeken();
+}
+
+// Portie bij een bestaand product bewaren (eigen product: voor deze klant; product voor iedereen: alleen de coach).
+async function _bcPortieBewaren(product, portie) {
+  const eigen = customProducts.find(c => c.id === product.id);
+  if (eigen) {
+    eigen.portie = portie;
+    syncSet('prime_custom_products', customProducts);
+  } else {
+    if (!isPrimeCoach()) return;
+    const bestaand = primeProducts.find(r => r && r.id === product.id);
+    const rij = (bestaand && bestaand.op === 'new') ? Object.assign({}, bestaand, { portie: portie })
+      : Object.assign({}, (bestaand && bestaand.op === 'edit') ? bestaand : { id: product.id, op: 'edit' }, { portie: portie });
+    const fout = await savePrimeProductToCloud(rij);
+    if (fout) { try { showToast(t('food.prime.saveFailed'), true); } catch (e) { console.error(e); } return; }
+    primeProducts = primeProducts.filter(r => !(r && r.id === product.id)).concat([rij]);
+    _bewaarPrimeProductenLokaal();
+    applyPrimeProducts();
+  }
+  try { renderAddProductTab(); renderProducts(); } catch (e) { console.error(e); }
 }
 
 // Toont wat de gekozen hoeveelheid oplevert.
@@ -3407,13 +3545,15 @@ function _bcKaartLees(metGram) {
     moment = document.getElementById('bc-moment').value;
     datum = document.getElementById('bc-datum').value;
   }
+  const portie = _bcPortieNu();
+  const perStuk = (portie && _bcPortie.aan && portie.gram > 0) ? portie.gram : 0;
   const keuzeEl = document.querySelector('input[name="bc-bewaar"]:checked');
-  return { p: p, gram: gram, moment: moment, datum: datum, keuze: keuzeEl ? keuzeEl.value : null };
+  return { p: p, gram: gram, moment: moment, datum: datum, keuze: keuzeEl ? keuzeEl.value : null, portie: portie, perStuk: perStuk };
 }
 
 // Maakt van het gescande product een product volgens de keuze: eigen, voor iedereen of niet
 // bewaren (dan alleen een tijdelijk product voor het loggen). Geeft het product terug, of null.
-async function bcMaakProduct(p, keuze) {
+async function bcMaakProduct(p, keuze, portie) {
   const basis = (p.naam || '').trim() || ('Product ' + p.code);
   let naam = basis;
   let teller = 2;
@@ -3425,12 +3565,12 @@ async function bcMaakProduct(p, keuze) {
   const cat = p.cat || 'overig';
 
   if (keuze === 'nee') {
-    return { id: 'scan-' + Date.now(), icon: '🍽️', name: naam, cat: cat, kcal: kcal, prot: prot, carb: carb, fat: fat, _tijdelijk: true };
+    return { id: 'scan-' + Date.now(), icon: '🍽️', name: naam, cat: cat, kcal: kcal, prot: prot, carb: carb, fat: fat, portie: portie || null, _tijdelijk: true };
   }
   if (keuze === 'iedereen') {
     const rij = {
       id: 'prime-' + Date.now() + Math.floor(Math.random() * 1000), op: 'new',
-      icon: '🍽️', name: naam, cat: cat, kcal: kcal, prot: prot, carb: carb, fat: fat, photo: null, barcode: p.code
+      icon: '🍽️', name: naam, cat: cat, kcal: kcal, prot: prot, carb: carb, fat: fat, portie: portie || null, photo: null, barcode: p.code
     };
     const fout = await savePrimeProductToCloud(rij);
     if (fout) {
@@ -3445,7 +3585,7 @@ async function bcMaakProduct(p, keuze) {
   const nieuw = {
     id: 'custom-' + Date.now() + Math.floor(Math.random() * 1000),
     icon: '🍽️', custom: true, barcode: p.code,
-    name: naam, cat: cat, kcal: kcal, prot: prot, carb: carb, fat: fat, photo: null
+    name: naam, cat: cat, kcal: kcal, prot: prot, carb: carb, fat: fat, portie: portie || null, photo: null
   };
   customProducts.push(nieuw);
   syncSet('prime_custom_products', customProducts);
@@ -3454,7 +3594,7 @@ async function bcMaakProduct(p, keuze) {
 }
 
 // Zet een product als gepland (niet afgevinkt) in de lijst van een dag.
-function bcLogItem(product, gram, moment, dateStr) {
+function bcLogItem(product, gram, moment, dateStr, perStuk) {
   const f = gram / 100;
   const item = {
     logId: newLogId(),
@@ -3470,6 +3610,7 @@ function bcLogItem(product, gram, moment, dateStr) {
     type: 'product',
     eaten: false
   };
+  if (perStuk) item.portieGram = perStuk;
   if (dateStr === currentLogDate) {
     dayLog.push(item);
     foodDays[currentLogDate] = dayLog;
@@ -3509,9 +3650,19 @@ async function bcActieToevoegen(doel) {
     if (groep) groep.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
-  const product = _bcBestaand || await bcMaakProduct(k.p, k.keuze);
+  const product = _bcBestaand || await bcMaakProduct(k.p, k.keuze, k.portie);
   if (!product) return;
-  bcLogItem(product, k.gram, k.moment, datum);
+  if (_bcBestaand) {
+    if (_bcMagPortieMaken() && k.portie) {
+      await _bcPortieBewaren(_bcBestaand, k.portie);
+    } else if (_bcPortie.gewichtGewijzigd && k.perStuk) {
+      // Zelfde als in de portiemodal: het eigen gewicht van 1 portie onthouden.
+      if (k.perStuk === _bcBestaand.portie.gram) delete portieGewicht[_bcBestaand.id];
+      else portieGewicht[_bcBestaand.id] = k.perStuk;
+      syncSet('prime_portiegewicht', portieGewicht);
+    }
+  }
+  bcLogItem(product, k.gram, k.moment, datum, k.perStuk);
   bcKlaar();
   try { showToast(t('food.scan.addedTo', { date: formatPickerDateLabel(datum) })); } catch (e) { console.error(e); }
 }
@@ -3533,6 +3684,7 @@ function bcActieOpslaan() {
   document.getElementById('ap-carb').value = k.p.carb === null ? 0 : k.p.carb;
   document.getElementById('ap-fat').value = k.p.fat === null ? 0 : k.p.fat;
   document.getElementById('ap-alc').value = 0;
+  apPortieZet(k.portie);
   const deel = document.getElementById('ap-share');
   if (deel) deel.checked = (k.keuze === 'iedereen');
   updateAddProductKcal();
