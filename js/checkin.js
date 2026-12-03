@@ -201,15 +201,12 @@ function buildTrainingSummary() {
   const allItems = wpItems.concat(trainingDagLog);
   const total = allItems.length;
 
-  // Tel afgevinkte: dagDone voor schema-tab en losse, prime_wp_done voor
-  // weekplanning (gematcht op de stabiele naam-sleutel, zie wpOefKey()).
-  // Eén helper voor de teller én de tags hieronder (twee eigen kopieën liepen
-  // hier eerder uit elkaar). Sessies lezen altijd uit prime_wp_done.
+  // Tel afgevinkte: alles uit prime_wp_done. Weekplanning-oefeningen op de stabiele naam-sleutel (wpOefKey()), losse
+  // oefeningen en sessies op 'a:<id>'. Eén helper voor de teller én de tags hieronder (twee eigen kopieën liepen hier
+  // eerder uit elkaar).
   function _btsItemDone(ex) {
-    if (isSessie(ex)) return isSessieGedaan(_btsToday, ex.id);
-    let d = dagDone[ex.id];
-    if (!d && ex.id.startsWith('wp-')) d = _btsWpDoneArr.includes(ex._wpKey);
-    return !!d;
+    if (ex._wpKey) return _btsWpDoneArr.includes(ex._wpKey);
+    return isSessieGedaan(_btsToday, ex.id);
   }
   let done = 0;
   allItems.forEach(function(ex) { if (_btsItemDone(ex)) done++; });

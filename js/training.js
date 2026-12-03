@@ -849,11 +849,10 @@ function updateTrainingDagBadge() {
   tab.textContent = count > 0 ? t('training.dayTabWithCount', { n: count }) : t('training.tab.day');
 }
 
+// Losse oefening op "Vandaag" afvinken: zelfde opslag als sessies en Weekplanning (prime_wp_done, sleutel 'a:<id>'). Stond eerder
+// alleen in het geheugen (dagDone), waardoor het vinkje na opnieuw openen weg was.
 function toggleDagDone(id) {
-  dagDone[id] = !dagDone[id];
-  const check = document.getElementById('dag-check-' + id);
-  if (check) check.classList.toggle('done', dagDone[id]);
-  updateDagProgress();
+  toggleSessieDone(localDateStr(), id);
 }
 
 function toggleWpMijnDag(dateStr, doneKey, domIdx) {
@@ -941,8 +940,8 @@ function renderTrainingDag() {
   totalEl.style.display = 'block';
   if (progWrap) progWrap.style.display = 'block';
 
-  // Init dagDone voor losse oefeningen
-  _dagLos.forEach(function(ex) { if (dagDone[ex.id] === undefined) dagDone[ex.id] = false; });
+  // Losse oefeningen: de gedaan-status komt uit prime_wp_done (net als sessies).
+  _dagLos.forEach(function(ex) { dagDone[ex.id] = _dagWpDoneArr.includes('a:' + ex.id); });
   // Sessies: de gedaan-status komt altijd uit prime_wp_done (zie isSessieGedaan).
   _dagSessies.forEach(function(s) { dagDone[s.id] = isSessieGedaan(_dagToday, s.id); });
   // Init dagDone voor weekplanning items (gespiegeld vanuit prime_wp_done,
@@ -1149,6 +1148,15 @@ function clearTrainingDag(dateStr) {
 function removeExtraDag(exId) {
   trainingDagLog = trainingDagLog.filter(e => e.id !== exId);
   persistTrainingDag();
+  // Ook het vinkje opruimen, anders staat de oefening na opnieuw toevoegen meteen als gedaan.
+  delete dagDone[exId];
+  const vandaag = localDateStr();
+  let alle = {};
+  try { alle = JSON.parse(localStorage.getItem('prime_wp_done') || '{}'); } catch (e) { alle = {}; }
+  if ((alle[vandaag] || []).includes('a:' + exId)) {
+    alle[vandaag] = alle[vandaag].filter(k => k !== 'a:' + exId);
+    syncSet('prime_wp_done', alle);
+  }
   renderTrainingDag();
   updateTrainingDagBadge();
 }
