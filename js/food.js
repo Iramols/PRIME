@@ -1658,6 +1658,11 @@ function addProductToLog() {
       syncSet('prime_portiegewicht', portieGewicht);
     }
   }
+  // Expliciet bewaren of dit via "gram" (los gewicht) of "stuks" gekozen is:
+  // zonder dit gokte itemPortieGram() bij een los ingevoerd gewicht dat
+  // toevallig deelbaar is door de portiegrootte (bv. 200 g bij 25 g/stuk)
+  // dat het tóch om stuks ging, en toonde dan ten onrechte "8 × stuk".
+  if (p.portie) values.portieModus = !!_portieModus;
 
   // Voor een weekmenu toevoegen i.p.v. aan een dag (zie weekmenu.js).
   if (typeof wmOnItemAdded === 'function' && wmOnItemAdded(values)) return;
@@ -1836,9 +1841,13 @@ function portieAantalVan(p, gram, perStuk) {
 }
 
 // Gewicht per stuk van een gelogd item: wat erbij bewaard is, anders dat van het product, anders het eigen gewicht (bv. via spraak).
+// Expliciet als "gram" gelogd (portieModus === false): geen stuks tonen, ook
+// niet als het gewicht toevallig deelbaar is door de portiegrootte -- dat kan
+// net zo goed gewoon één los stuk van dat gewicht zijn.
 function itemPortieGram(item, p) {
   if (!p || !p.portie) return 0;
   if (item.portieGram > 0) return item.portieGram;
+  if (item.portieModus === false) return 0;
   if (portieAantalVan(p, item.gram)) return p.portie.gram;
   const eigen = eigenPortieGram(p);
   return portieAantalVan(p, item.gram, eigen) ? eigen : 0;
