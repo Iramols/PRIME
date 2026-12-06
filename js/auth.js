@@ -366,6 +366,10 @@ async function offlineFallbackBoot(userId) {
   let cached = null;
   try { cached = JSON.parse(localStorage.getItem('prime_cached_profile') || 'null'); } catch (e) {}
   if (!cached || (userId && cached.id !== userId)) { showLogin(t('auth.offline')); return; }
+  // Zonder bevestigde sessie (userId null) is loggedInEmail hierboven nooit
+  // gezet; zonder dit bleef isPrimeCoach() dan ten onrechte false, ook voor
+  // de coach zelf, totdat er weer een snelle online start was.
+  if (cached.email) loggedInEmail = cached.email;
   if (cached.role === 'coach') {
     const remembered = sessionStorage.getItem('prime_active_client');
     if (remembered) { await bootApp(remembered, true); return; }
@@ -439,7 +443,7 @@ async function resolveSession() {
 
   // Voor de offline-vangnet hierboven: alleen bewaard bij een geslaagde
   // check, dus altijd de meest recent bevestigde rol.
-  try { localStorage.setItem('prime_cached_profile', JSON.stringify({ id: profileRow.id, role: profileRow.role })); } catch (e) {}
+  try { localStorage.setItem('prime_cached_profile', JSON.stringify({ id: profileRow.id, role: profileRow.role, email: loggedInEmail })); } catch (e) {}
 
   if (profileRow.role === 'coach') {
     const remembered = sessionStorage.getItem('prime_active_client');
