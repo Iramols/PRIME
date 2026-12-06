@@ -1845,13 +1845,21 @@ function itemPortieGram(item, p) {
 }
 
 // "3 × reep · " voor een gelogd product met een heel aantal porties, anders leeg.
+// Een label kan zelf al een aantal noemen ("5 blokjes (25 g)" = 1 portie van
+// 25 g is 5 blokjes): dat aantal wordt meegeteld, anders tonen 20 porties van
+// zo'n product ten onrechte "20 × 5 blokjes" i.p.v. het echte totaal (100).
 function logItemPortieTekst(item) {
   if (!item.productId) return '';
   const p = getAllProducts().find(x => x.id === item.productId);
   const per = itemPortieGram(item, p);
-  const aantal = per ? portieAantalVan(p, item.gram, per) : 0;
-  if (!aantal) return '';
-  const label = String(dispField(p.portie, 'label') || '').replace(/^1\s+/, '');
+  const porties = per ? portieAantalVan(p, item.gram, per) : 0;
+  if (!porties) return '';
+  const rawLabel = String(dispField(p.portie, 'label') || '');
+  const m = rawLabel.match(/^(\d+)\s+(.*)$/);
+  const perLabel = m ? parseInt(m[1], 10) : 1;
+  let label = m ? m[2] : rawLabel;
+  const aantal = porties * perLabel;
+  if (perLabel > 1) label = label.replace(/\s*\([^)]*\)\s*$/, '');
   if (!label) return '';
   return aantal + ' × ' + label.replace(/&/g, '&amp;').replace(/</g, '&lt;') + ' · ';
 }
