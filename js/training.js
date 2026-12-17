@@ -1052,16 +1052,9 @@ function renderTrainingDag() {
 
   // Losse oefeningen
   if (_dagLos.length > 0) {
-    const groups = {};
+    // Zonder kopjes per spiergroep, in de volgorde van toevoegen (zelfde als in Weekplanning).
+    html += '<div style="margin-bottom:18px">';
     _dagLos.forEach(function(ex) {
-      if (!groups[ex.group]) groups[ex.group] = [];
-      groups[ex.group].push(ex);
-    });
-    Object.keys(groups).forEach(function(group) {
-      const groupMeta = EXTRA_EXERCISES.find(g => g.group === group);
-      const groupLabel = groupMeta ? dispField(groupMeta, 'group') : group;
-      html += '<div style="margin-bottom:18px"><div style="font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:10px">💪 ' + groupLabel + '</div>';
-      groups[group].forEach(function(ex) {
         const hasDetail = exerciseNotes[ex.id] && (exerciseNotes[ex.id].notes || (exerciseNotes[ex.id].sets && exerciseNotes[ex.id].sets.length));
         const losEditBtn = _dagAfgesloten
           ? '<button class="ex-detail-btn ' + (hasDetail ? 'has-data' : '') + '" disabled><span class="ex-detail-icon">✏️</span><span class="ex-detail-label">' + t('extra.detail.editBtn') + '</span></button>'
@@ -1073,9 +1066,8 @@ function renderTrainingDag() {
         html += exCard(ex, losEditBtn + losDelBtn,
           undefined, undefined, ex.id
         );
-      });
-      html += '</div>';
     });
+    html += '</div>';
   }
 
   listEl.innerHTML = html;
