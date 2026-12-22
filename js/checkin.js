@@ -594,7 +594,7 @@ async function doCheckout() {
   });
 
   // Prompt 1: afsluitend bericht
-  const promptAfsluiting = context + t('checkin.promptAfsluiting');
+  const promptAfsluiting = context + (getDagStatus(localDateStr()) === 'voedingvrij' ? t('dagstatus.voedingvrij.prompt') : '') + t('checkin.promptAfsluiting');
 
   btn.textContent = t('checkin.dayDoneBtn');
   btn.style.background = 'var(--sage)';
@@ -612,7 +612,7 @@ async function doCheckout() {
 
   // Bij een rust-, ziekte- of vrije dag: een vaste, zachte afsluiting i.p.v. het standaardbericht.
   const _dsCo = getDagStatus(_coToday);
-  if (_dsCo !== 'normaal') {
+  if (dagStatusAfwijkend(_coToday)) { // voeding vrij krijgt het gewone afsluitende bericht
     document.getElementById('afsluiting-text').textContent = t('dagstatus.closing.' + _dsCo);
     updateStreak();
     try { renderDagStatusKaart(); renderCheckoutDagStatus(); } catch (e) { console.error(e); }
@@ -642,26 +642,30 @@ function badgeHTML(type) {
 }
 
 
-// ========== DAGSTATUS (Normaal / Rustdag / Ziek / Vrij) ==========
-// Per datum bewaard in dagStatus (state.js, key prime_dagstatus): { 'JJJJ-MM-DD': 'rust' | 'ziek' | 'vrij' };
+// ========== DAGSTATUS (Normaal / Rustdag / Ziek / Vrij / Voeding vrij) ==========
+// Per datum bewaard in dagStatus (state.js, key prime_dagstatus): { 'JJJJ-MM-DD': 'rust' | 'ziek' | 'vrij' | 'voedingvrij' };
 // ontbreekt een datum, dan is het een normale dag. Je kunt de status de hele dag aanpassen (Dashboard en
 // bij de check-out); na de check-out ligt hij vast en kan alleen de coach hem nog wijzigen.
 // Gevolgen: training telt niet als gemist (rust, ziek, vrij); voeding wordt bij ziek en vrij niet
 // beoordeeld en telt niet mee in gemiddelden (bij rust wel); de reeks blijft behouden; berichten
 // worden zachter.
-const DAGSTATUS_LIJST = ['normaal', 'rust', 'ziek', 'vrij'];
-const DAGSTATUS_ICOON = { normaal: '☀️', rust: '🛌', ziek: '🌡️', vrij: '🏖️' };
+// Voeding vrij (bv. uit eten): de hele dag telt voeding niet mee; training, reeks en berichten zijn zoals op een normale dag.
+const DAGSTATUS_LIJST = ['normaal', 'rust', 'ziek', 'vrij', 'voedingvrij'];
+const DAGSTATUS_ICOON = { normaal: '☀️', rust: '🛌', ziek: '🌡️', vrij: '🏖️', voedingvrij: '🍽️' };
 
 function dagStatusVan(statusObj, dateStr) {
   const s = statusObj && statusObj[dateStr];
-  return (s === 'rust' || s === 'ziek' || s === 'vrij') ? s : 'normaal';
+  return (s === 'rust' || s === 'ziek' || s === 'vrij' || s === 'voedingvrij') ? s : 'normaal';
 }
+// Telt deze dag voor training, reeks en check-ins als een gewone dag? Normaal en Voeding vrij: ja.
+function dagStatusTeltAlsNormaal(statusObj, dateStr) { const s = dagStatusVan(statusObj, dateStr); return s === 'normaal' || s === 'voedingvrij'; }
 function getDagStatus(dateStr) { return dagStatusVan(dagStatus, dateStr); }
-function dagStatusAfwijkend(dateStr) { return getDagStatus(dateStr) !== 'normaal'; }
-// Telt deze dag mee voor het beoordelen van voeding (doelen, percentages)? Rust: ja. Ziek en vrij: nee.
+// Afwijkend = training telt niet als gemist en de reeks blijft behouden (rust, ziek, vrij). Voeding vrij is hier een gewone dag.
+function dagStatusAfwijkend(dateStr) { return !dagStatusTeltAlsNormaal(dagStatus, dateStr); }
+// Telt deze dag mee voor het beoordelen van voeding (doelen, percentages)? Rust: ja. Ziek, vrij en voeding vrij: nee.
 function dagStatusVoedingTelt(dateStr) { const s = getDagStatus(dateStr); return s === 'normaal' || s === 'rust'; }
-// Telt een geplande training op deze dag mee (als gedaan of gemist)? Alleen op een normale dag.
-function dagStatusTrainingTelt(dateStr) { return getDagStatus(dateStr) === 'normaal'; }
+// Telt een geplande training op deze dag mee (als gedaan of gemist)? Op een normale dag en bij voeding vrij.
+function dagStatusTrainingTelt(dateStr) { return dagStatusTeltAlsNormaal(dagStatus, dateStr); }
 // Na de check-out ligt de dagstatus vast.
 function dagStatusVast(dateStr) { return history.some(function(h) { return h.date === dateStr; }); }
 function dagStatusKanWijzigen(dateStr) { return isPrimeCoach() || !dagStatusVast(dateStr); }
@@ -674,7 +678,7 @@ function dagStatusGatOverbrugd(vanStr, totStr, statusObj) {
   if (n < 1) return false;
   for (let i = 1; i < n; i++) {
     const d = new Date(a.getTime()); d.setDate(d.getDate() + i);
-    if (dagStatusVan(statusObj, localDateStr(d)) === 'normaal') return false;
+    if (dagStatusTeltAlsNormaal(statusObj, localDateStr(d))) return false;
   }
   return true;
 }
@@ -798,7 +802,7 @@ function renderCheckoutDagStatus() {
 // Zachtere toon onder de begroeting bij een rust-, ziekte- of vrije dag.
 function applyDagStatusTone() {
   const s = getDagStatus(localDateStr());
-  if (s === 'normaal' || dagStatusVast(localDateStr())) return;
+  if (!dagStatusAfwijkend(localDateStr()) || dagStatusVast(localDateStr())) return; // geen aparte berichten bij normaal en voeding vrij
   const el = document.getElementById('hero-sub');
   if (el) el.innerHTML = t('dagstatus.sub.' + s);
 }

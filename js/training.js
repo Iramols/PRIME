@@ -888,7 +888,7 @@ function renderTrainingDag() {
   const dagStatusEl = document.getElementById('training-dag-status');
   if (dagStatusEl) {
     const _stNu = getDagStatus(localDateStr());
-    dagStatusEl.innerHTML = _stNu === 'normaal' ? '' : '<div class="ds-trainingnote">' + dagStatusBadgeHtml(_stNu) + '<span>' + t('dagstatus.training.note') + '</span></div>';
+    dagStatusEl.innerHTML = dagStatusTrainingTelt(localDateStr()) ? '' : '<div class="ds-trainingnote">' + dagStatusBadgeHtml(_stNu) + '<span>' + t('dagstatus.training.note') + '</span></div>';
   }
 
   // Zelfde vergrendel-indicatie als een dagkaart in Weekplanning

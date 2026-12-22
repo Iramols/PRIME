@@ -1054,7 +1054,7 @@ function updateStreak() {
 // die andere klant op te halen, dus die tellen we dan simpelweg niet mee.
 function calcTrainingCompletionVoorKlant(geplanningArr, wpDoneObj, statusObj) {
   const vandaag = localDateStr();
-  const verleden = (geplanningArr || []).filter(p => p.date < vandaag && dagStatusVan(statusObj, p.date) === 'normaal');
+  const verleden = (geplanningArr || []).filter(p => p.date < vandaag && dagStatusTeltAlsNormaal(statusObj, p.date));
   let volledigDagen = 0;
   verleden.forEach(p => {
     if (p.oefSnapshotKeys == null || !p.oefSnapshotKeys.length) return;
@@ -1073,7 +1073,7 @@ function nietAfgeslotenDagen(hist, wpDoneObj, foodDaysObj, statusObj, todayObj, 
   for (let i = 0; i < 7; i++) {
     d.setDate(d.getDate() - 1);
     const dag = localDateStr(d);
-    if (['normaal', 'rust'].indexOf(dagStatusVan(statusObj, dag)) < 0) continue;
+    if (['normaal', 'rust', 'voedingvrij'].indexOf(dagStatusVan(statusObj, dag)) < 0) continue;
     if (hist.some(h => h.date === dag && h.checkout)) continue;
     const actief = ((foodDaysObj || {})[dag] || []).some(isEatenItem) ||
       ((wpDoneObj || {})[dag] || []).length > 0 ||
@@ -1100,7 +1100,7 @@ function calcSignalenVoorKlant(hist, geplanningArr, wpDoneObj, foodDaysObj, prof
     let check = vandaag;
     for (let i = 0; i < HISTORY_MAX_DAGEN; i++) {
       if (dates.includes(check)) streak++;
-      else if (i > 0 && dagStatusVan(statusObj, check) === 'normaal') break; // rust/ziek/vrij onderbreekt niet
+      else if (i > 0 && dagStatusTeltAlsNormaal(statusObj, check)) break; // rust/ziek/vrij onderbreekt niet (voeding vrij wel)
       const d = new Date(check + 'T00:00:00'); d.setDate(d.getDate() - 1);
       check = localDateStr(d);
     }
@@ -1112,7 +1112,7 @@ function calcSignalenVoorKlant(hist, geplanningArr, wpDoneObj, foodDaysObj, prof
   let dagenWeg = 0;
   for (let i = 1; i <= Math.round((vd - laatste) / (1000 * 60 * 60 * 24)); i++) {
     const dd = new Date(laatste); dd.setDate(laatste.getDate() + i);
-    if (dagStatusVan(statusObj, localDateStr(dd)) === 'normaal') dagenWeg++; // dagen met rust/ziek/vrij tellen niet
+    if (dagStatusTeltAlsNormaal(statusObj, localDateStr(dd))) dagenWeg++; // dagen met rust/ziek/vrij tellen niet
   }
   if (dagenWeg >= 2) signals.push({ kleur: '#E24B4A', tekst: t('history.signal.daysNoCheckin', { n: dagenWeg }) });
 
