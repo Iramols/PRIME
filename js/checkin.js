@@ -285,6 +285,7 @@ function buildTrainingSummary() {
       + ' onclick="confirmTraining(' + opt.val + ', this)">' + opt.label + '</button>';
   }).join('');
 
+  _coHoudNietTelt('training');
   checkCheckoutReady();
 }
 
@@ -403,6 +404,7 @@ function buildFoodSummary() {
       onclick="confirmFood(${opt.val}, this)">${opt.label}</button>`
   ).join('');
 
+  _coHoudNietTelt('food');
   checkCheckoutReady();
 }
 
@@ -837,6 +839,13 @@ function _coBlokNietTelt(soort, tekst) {
   note.innerHTML = tekst;
   ['summary-content', 'confirm-question', 'confirm-btns'].forEach(function(x) { const el = document.getElementById(soort + '-' + x); if (el) el.style.display = 'none'; });
 }
+// De blokken van de check-out worden na elke wijziging opnieuw opgebouwd, waarbij de vraag en knoppen weer verschijnen. Telt het
+// blok vandaag niet mee (dagstatus), dan meteen weer verbergen. soort: 'training' of 'food'.
+function _coHoudNietTelt(soort) {
+  const dag = localDateStr();
+  if (soort === 'food' ? dagStatusVoedingTelt(dag) : dagStatusTrainingTelt(dag)) return;
+  _coBlokNietTelt(soort, _nietTeltTekst(getDagStatus(dag), soort === 'food' ? 'voeding' : 'training'));
+}
 function applyDagStatusTraining() {
   if (!document.getElementById('training-summary-block')) return;
   const dag = localDateStr();
@@ -984,9 +993,9 @@ function coToggleTraining(idx) {
 function afrondenKlik() {
   try { noteFlush(); } catch (e) { console.error(e); }
   if (_coControle) { doCheckout(); return; }
-  const voedingOpen = profile.foodEnabled !== false && dayLog.some(function(i) { return !isEatenItem(i); });
-  const ziek = getDagStatus(localDateStr()) === 'ziek'; // bij Ziek is er geen trainingsvraag
-  const trainingOpen = !ziek && !!_coTrLaatste && _coTrLaatste.alle.some(function(ex) { return !_coTrLaatste.isDone(ex); });
+  // Wat vandaag niet meetelt (dagstatus) is verborgen en hoeft dus ook niet gecontroleerd te worden.
+  const voedingOpen = profile.foodEnabled !== false && dagStatusVoedingTelt(localDateStr()) && dayLog.some(function(i) { return !isEatenItem(i); });
+  const trainingOpen = dagStatusTrainingTelt(localDateStr()) && !!_coTrLaatste && _coTrLaatste.alle.some(function(ex) { return !_coTrLaatste.isDone(ex); });
   if (!voedingOpen && !trainingOpen) { doCheckout(); return; }
   _coControle = true;
   const vEl = document.getElementById('co-onbevestigd');
